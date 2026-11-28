@@ -1,0 +1,45 @@
+// Pure helpers for the driving rooms (no Cloudflare APIs here, so they can be unit tested).
+import { FREE_CARS, findCar } from "./cars.js";
+
+export const DRIVE = { MAX: 12, RATE: { perSec: 30, burst: 60 }, START_MS: 6000, RACE_TTL: 15 * 60_000, MAX_LAPS: 5 };
+
+export function cleanRoom(s) {
+  return typeof s === "string" && /^[A-Za-z0-9_-]{1,16}$/.test(s) ? s : null;
+}
+/** name / car / paint from the client. Unknown cars fall back to the free one. */
+export function cleanMeta(m, owned) {
+  let name = typeof m.name === "string" ? m.name.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 12) : "";
+  if (!name) name = "ドライバー";
+  let car = typeof m.car === "string" && findCar(m.car) ? m.car : FREE_CARS[0];
+  if (owned && !FREE_CARS.includes(car) && !owned.includes(car)) car = FREE_CARS[0];
+  const paint = Number.isInteger(m.paint) && m.paint >= 0 && m.paint < 10 ? m.paint : 0;
+  return { name, car, paint };
+}
+const LIM = [1e5, 1e4, 1e5, 100, 200, 200, 2, 20000, 1, 1, 1e5, 9];
+/** Car state: [x, y, z, heading, vx, vz, steer, rpm, brake, lights, s(track pos), gear]. Rejects anything odd. */
+export function cleanState(p) {
+  if (!Array.isArray(p) || p.length !== LIM.length) return null;
+  const out = new Array(LIM.length);
+  for (let i = 0; i < LIM.length; i++) {
+    const v = p[i];
+    if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > LIM[i]) return null;
+    out[i] = Math.round(v * 1000) / 1000;
+  }
+  return out;
+}
+/** A race: everyone in the room when it starts is on the grid; results arrive as finish times. */
+export function newRace(now, uids, laps) {
+  const n = Number.isInteger(laps) ? Math.min(Math.max(laps, 1), DRIVE.MAX_LAPS) : 1;
+  return { id: now, startAt: now + DRIVE.START_MS, laps: n, grid: uids.slice(0, DRIVE.MAX), results: [] };
+}
+export function raceOpen(r, now) { return !!r && now < r.startAt + DRIVE.RACE_TTL && r.results.length < r.grid.length; }
+export function finishRace(r, uid, name, time, now) {
+  if (!r || !r.grid.includes(uid)) return false;
+  if (r.results.some((x) => x.uid === uid)) return false;
+  if (typeof time !== "number" || !Number.isFinite(time) || time < 10 || time > 3600) return false;
+  const elapsed = (now - r.startAt) / 1000;
+  if (time > elapsed + 5) return false; // cannot finish before the time could have passed
+  r.results.push({ uid, name, time: Math.round(time * 1000) / 1000 });
+  r.results.sort((a, b) => a.time - b.time);
+  return true;
+}

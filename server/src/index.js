@@ -6,10 +6,12 @@ import { Core, GameError } from "./core.js";
 import { verifyIdToken } from "./auth.js";
 import { readOldData } from "./firestore.js";
 import { GRANTS } from "./grants.js";
+import { cleanRoom } from "./drive-core.js";
+export { Drive } from "./drive.js";
 
 const MAX_SOCKETS = 300, MAX_PER_USER = 6, MAX_MSG = 4096;
 const RATE = { perSec: 12, burst: 30 };
-const ACTIONS = new Set(["join", "setBets", "leave", "deposit", "repay", "give", "bjBet", "bjAct", "chat", "rename", "setFrame", "setBubble", "fxOpen", "fxClose", "rcBets", "hlOpen", "bank", "spBets", "pkSit", "pkTopUp", "pkLeave", "pkBack", "pkAct", "crBet", "crCancel", "crCash", "ccJoin", "ccLeave", "ccRoll", "duelOffer", "duelAnswer"]);
+const ACTIONS = new Set(["join", "setBets", "leave", "deposit", "repay", "give", "bjBet", "bjAct", "chat", "rename", "setFrame", "setBubble", "fxOpen", "fxClose", "rcBets", "hlOpen", "bank", "spBets", "pkSit", "pkTopUp", "pkLeave", "pkBack", "pkAct", "crBet", "crCancel", "crCash", "ccJoin", "ccLeave", "ccRoll", "duelOffer", "duelAnswer", "carBuy"]);
 const FX_WATCH_MS = 60_000; // a page counts as watching the FX market for this long after its last fxWatch
 
 const csv = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -25,6 +27,14 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/health") return new Response("ok");
     if (url.pathname === "/grants" || url.pathname === "/status") return env.CASINO.get(env.CASINO.idFromName("main")).fetch(req);
+    if (url.pathname === "/drive") {
+      // 首都高 driving rooms: one Durable Object per room name
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+      if (!originOk(req, env)) return new Response("forbidden origin", { status: 403 });
+      const room = cleanRoom(url.searchParams.get("room"));
+      if (!room) return new Response("bad room", { status: 400 });
+      return env.DRIVE.get(env.DRIVE.idFromName("room:" + room.toLowerCase())).fetch(req);
+    }
     if (url.pathname !== "/ws") return new Response("not found", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
     if (!originOk(req, env)) return new Response("forbidden origin", { status: 403 });
@@ -97,6 +107,11 @@ export class Casino extends DurableObject {
   async fetch(req) {
     await this.ready;
     const path = new URL(req.url).pathname;
+    if (path === "/garage") { // internal: asked by the Drive rooms only (not routed from the public fetch handler)
+      const uid = new URL(req.url).searchParams.get("uid") || "";
+      const p = this.core.d.players[uid];
+      return Response.json({ cars: p && Array.isArray(p.cars) ? p.cars : [] });
+    }
     if (path === "/grants" || path === "/status") {
       this.core.applyGrants(GRANTS, Date.now());
       if (this.core.changed.size) await this.commit();
