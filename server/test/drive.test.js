@@ -1,0 +1,58 @@
+// Cars for the 首都高 game (carBuy) and the pure driving-room helpers.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Core, freshData } from "../src/core.js";
+import * as G from "../src/game.js";
+import { CARS } from "../src/cars.js";
+import { cleanRoom, cleanMeta, cleanState, newRace, raceOpen, finishRace, DRIVE } from "../src/drive-core.js";
+
+const no = (fn, re) => assert.throws(fn, (e) => e.constructor.name === "GameError" && (!re || re.test(e.message)));
+
+test("carBuy takes chips once and keeps the car", () => {
+  const core = new Core(freshData());
+  const act = (type, uid, m = {}) => core.handle(uid, uid + "@example.com", type, m, 1000);
+  no(() => act("carBuy", "x", { car: "kei" }), /参加/);
+  act("join", "a", { name: "あきら" });
+  const kei = CARS.find((c) => c.id === "kei").price;
+  no(() => act("carBuy", "a", { car: "nope" }), /ない/);
+  no(() => act("carBuy", "a", { car: 5 }), /ない/);
+  no(() => act("carBuy", "a", { car: "ae" }), /持ってる/);
+  no(() => act("carBuy", "a", { car: "mr" }), /足りない/);
+  assert.equal(core.d.players.a.chips, G.START);
+  const r = act("carBuy", "a", { car: "kei" });
+  assert.deepEqual(r.cars, ["kei"]);
+  assert.equal(core.d.players.a.chips, G.START - kei);
+  no(() => act("carBuy", "a", { car: "kei" }), /持ってる/);
+  assert.equal(core.d.players.a.chips, G.START - kei);
+  assert.ok(core.changed.has("p:a"));
+});
+
+test("room names, meta and car state are cleaned", () => {
+  assert.equal(cleanRoom("main"), "main");
+  assert.equal(cleanRoom("a b"), null);
+  assert.equal(cleanRoom("x".repeat(17)), null);
+  assert.deepEqual(cleanMeta({ name: " <b>たろう</b> ", car: "gtr", paint: 2 }, ["gtr"]), { name: "bたろう/b", car: "gtr", paint: 2 });
+  assert.equal(cleanMeta({ name: "", car: "gtr" }, []).car, "ae"); // not owned -> free car
+  assert.equal(cleanMeta({ car: "zzz", paint: 99 }, []).paint, 0);
+  const ok = [1, 2, 3, 0.5, 10, -10, 0.1, 6000, 0, 1, 1234.5, 3];
+  assert.deepEqual(cleanState(ok), ok);
+  assert.equal(cleanState(ok.slice(1)), null);
+  assert.equal(cleanState([...ok.slice(0, 11), NaN]), null);
+  assert.equal(cleanState([...ok.slice(0, 7), 1e9, ...ok.slice(8)]), null);
+});
+
+test("races: grid, finish order, no early or double finishes", () => {
+  const t0 = 1_000_000;
+  const r = newRace(t0, ["a", "b", "c"], 99);
+  assert.equal(r.laps, DRIVE.MAX_LAPS);
+  assert.ok(raceOpen(r, t0));
+  const start = r.startAt;
+  assert.equal(finishRace(r, "a", "A", 300, start + 10_000), false); // too early
+  assert.equal(finishRace(r, "z", "Z", 300, start + 400_000), false); // not on the grid
+  assert.equal(finishRace(r, "b", "B", 320, start + 330_000), true);
+  assert.equal(finishRace(r, "a", "A", 300, start + 330_000), true);
+  assert.equal(finishRace(r, "a", "A", 200, start + 330_000), false);
+  assert.deepEqual(r.results.map((x) => x.uid), ["a", "b"]);
+  assert.equal(finishRace(r, "c", "C", 400, start + 410_000), true);
+  assert.equal(raceOpen(r, start + 410_000), false);
+});

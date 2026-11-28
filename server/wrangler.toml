@@ -7,10 +7,19 @@ workers_dev = true
 name = "CASINO"
 class_name = "Casino"
 
+# 首都高 driving rooms (web/shutoko.html): position relay + races, one object per room
+[[durable_objects.bindings]]
+name = "DRIVE"
+class_name = "Drive"
+
 # Free plan: Durable Objects must use the SQLite storage backend.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Casino"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Drive"]
 
 [vars]
 FIREBASE_PROJECT_ID = "baccarat-66fbc"

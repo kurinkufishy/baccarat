@@ -10,6 +10,7 @@ import * as S from "./sports.js";
 import * as P from "./poker.js";
 import * as C from "./crash.js";
 import { randomInt } from "./game.js";
+import { findCar } from "./cars.js";
 
 // Chinchiro: no banker; everyone pays the same stake and the best hand takes the pot.
 const DL = { GAMES: ["coin", "dice"], WAIT_MS: 90000 };
@@ -96,6 +97,7 @@ export class Core {
       case "fxOpen": return this.fxOpen(uid, m.side, m.margin, m.lev, now);
       case "fxClose": return this.fxClose(uid, m.pos, now);
       case "setBubble": return this.setLook(uid, "bubble", A.BUBBLES, m.bubble);
+      case "carBuy": return this.carBuy(uid, m.car);
       default: fail("その操作はできないよ");
     }
   }
@@ -163,6 +165,19 @@ export class Core {
     p[field] = id;
     A.unlock(p, "dressup", Date.now());
     this.mark("p:" + uid);
+  }
+
+  /** Buy a car for the 首都高 driving game. The car stays in p.cars for good. */
+  carBuy(uid, id) {
+    const p = this.player(uid);
+    const c = typeof id === "string" ? findCar(id) : null;
+    if (!c) fail("その車はないよ");
+    const cars = Array.isArray(p.cars) ? p.cars : [];
+    if (c.price === 0 || cars.includes(c.id)) fail("その車はもう持ってるよ");
+    if (p.chips < c.price) fail(`チップが足りない（${c.price.toLocaleString("ja-JP")} 必要）`);
+    p.chips -= c.price; p.cars = [...cars, c.id];
+    this.mark("p:" + uid);
+    return { cars: p.cars, chips: p.chips };
   }
 
   /** Hand some of my own chips to a friend. */
