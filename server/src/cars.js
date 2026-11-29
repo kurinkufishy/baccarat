@@ -2,6 +2,7 @@
 export const CARS = [
   { id: "ae", price: 0 },
   { id: "kei", price: 3_000 },
+  { id: "s13", price: 40_000 },
   { id: "sil", price: 50_000 },
   { id: "chs", price: 150_000 },
   { id: "busA", price: 300_000 },

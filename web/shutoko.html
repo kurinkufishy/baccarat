@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com wss://*.workers.dev; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com wss://*.workers.dev; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>仲間内 首都高</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,6 +36,27 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fps{position:absolute;left:16px;bottom:10px;font-size:12px;opacity:.5}
 #touch{position:fixed;inset:0;display:none;pointer-events:none}
 #touch.on{display:block}
+.tb.lit{background:rgba(255,226,140,.38);border-color:rgba(255,226,140,.8)}
+#photo{position:fixed;inset:0;display:none;touch-action:none;z-index:20}
+#photo.on{display:block}
+#photo .pbar{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,0))}
+#photo .pbar button,#shot .sbtns button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:700 15px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
+#photo .pbar button.lit{background:rgba(255,226,140,.35);border-color:rgba(255,226,140,.85)}
+#photo .ptip{color:rgba(255,255,255,.75);font-size:13px}
+#photo .pgrow{flex:1}
+#photo.clean .pbar,#photo.clean #p_shoot{display:none}
+#photo .phint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);color:rgba(255,255,255,.55);font-size:12px;display:none;pointer-events:none}
+#photo.clean .phint{display:block;animation:phfade 2.5s forwards}
+@keyframes phfade{0%,60%{opacity:1}100%{opacity:0}}
+#p_shoot{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
+#p_shoot:active{background:rgba(255,255,255,.7)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30;transition:opacity .35s}
+#shot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);z-index:40;padding:16px}
+#shot.on{display:flex}
+#shot .sbox{max-width:min(92vw,1100px);display:flex;flex-direction:column;gap:10px;align-items:center}
+#shot img{max-width:100%;max-height:70vh;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);-webkit-touch-callout:default;user-select:auto}
+#shot .stip{margin:0;color:rgba(255,255,255,.75);font-size:13px}
+#shot .sbtns{display:flex;gap:10px}
 .tb{position:absolute;pointer-events:auto;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:14px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;backdrop-filter:blur(4px)}
 .tb.dn{background:rgba(255,179,71,.45)}
 #steerzone{position:absolute;left:0;bottom:0;width:45%;height:55%;pointer-events:auto}
@@ -88,6 +109,7 @@ body.tm #fps{display:none}
 #results{position:fixed;right:16px;top:220px;width:min(320px,80vw);background:var(--panel);border-radius:10px;padding:10px 12px;display:none;border-left:4px solid var(--amber)}
 #results .rh{font-weight:900;margin-bottom:6px}#results .rr{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;padding:3px 0}#results .rr.me{color:var(--amber)}
 @media(prefers-reduced-motion:reduce){#msg,#drift{transition:none}}
+.gcar .credit{font-size:10px;opacity:.7;margin-top:4px}.gcar .credit a{color:inherit}
 </style>
 </head>
 <body>
@@ -113,19 +135,36 @@ body.tm #fps{display:none}
   <div class="tb" id="t_dn" style="right:88px;bottom:196px;width:60px;height:52px">－</div>
   <div class="tb" id="t_cam" style="left:16px;top:50%;width:56px;height:48px;font-size:13px">視点</div>
   <div class="tb" id="t_pause" style="left:16px;top:calc(50% + 56px);width:56px;height:48px;font-size:13px">II</div>
+  <div class="tb" id="t_light" style="left:16px;top:calc(50% + 112px);width:56px;height:48px;font-size:13px">ライト</div>
+  <div class="tb" id="t_photo" style="left:16px;top:calc(50% - 56px);width:56px;height:48px;font-size:13px">写真</div>
 </div>
 
+<div id="photo">
+  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_tod">時間帯</button><button id="p_hud">UI非表示</button></div>
+  <button id="p_shoot" aria-label="撮影"></button>
+  <div class="phint">タップでUIを表示</div>
+</div>
+<div id="shot">
+  <div class="sbox">
+    <img id="shotimg" alt="撮った写真">
+    <p class="stip" id="stip">画像を長押ししても保存できます</p>
+    <div class="sbtns"><button id="s_save" class="go">保存する</button><button id="s_close" class="go sub">撮り直す</button></div>
+  </div>
+</div>
+
+<div id="flash"></div>
 <div id="count" class="num"></div>
 <div id="results"></div>
 <div id="menu">
   <div class="card">
-    <div class="sign"><h1 id="mtitle">首都高ナイトラン</h1><p id="msub">C1 都心環状線 → 台場線 → 湾岸線 → 羽田線　全長 約<span id="tlen" class="num">12</span>km 周回</p></div>
+    <div class="sign"><h1 id="mtitle">首都高ナイトラン</h1><p id="msub"><span id="cname">フルコース</span>　全長 約<span id="tlen" class="num">37</span>km 周回　実際の首都高の線形（地図データ © OpenStreetMap contributors）</p></div>
     <div class="tabs" role="tablist"><button data-tab="run" class="on" role="tab">走行設定</button><button data-tab="garage" role="tab">ガレージ</button><button data-tab="online" role="tab" id="tabonline">みんなで走る</button></div>
     <div class="pane" id="p_run"><div id="opts"></div></div>
     <div class="pane" id="p_garage" hidden><div id="wallet"></div><div id="garage"></div></div>
     <div class="pane" id="p_online" hidden><div id="online"></div></div>
     <button class="go" id="start">走り出す</button>
     <button class="go sub" id="restart" hidden>スタート地点からやり直す</button>
+    <button class="go sub" id="photobtn" hidden>フォトモード（車の写真を撮る）</button>
     <div class="help">
       <b>W</b><b>↑</b>アクセル　<b>S</b><b>↓</b>ブレーキ／バック　<b>A</b><b>D</b>ハンドル　<b>Space</b>サイドブレーキ<br>
       <b>E</b>シフトアップ　<b>Q</b>シフトダウン（MT）　<b>C</b>視点　<b>H</b>ライト　<b>R</b>道路に戻る　<b>T</b>時間帯　<b>Esc</b>ポーズ<br>
