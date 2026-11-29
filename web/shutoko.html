@@ -36,6 +36,24 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fps{position:absolute;left:16px;bottom:10px;font-size:12px;opacity:.5}
 #touch{position:fixed;inset:0;display:none;pointer-events:none}
 #touch.on{display:block}
+.tb.lit{background:rgba(255,226,140,.38);border-color:rgba(255,226,140,.8)}
+#photo{position:fixed;inset:0;display:none;touch-action:none;z-index:20}
+#photo.on{display:block}
+#photo .pbar{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,0))}
+#photo .pbar button,#shot .sbtns button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:700 15px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
+#photo .pbar button.lit{background:rgba(255,226,140,.35);border-color:rgba(255,226,140,.85)}
+#photo .ptip{color:rgba(255,255,255,.75);font-size:13px}
+#photo .pgrow{flex:1}
+#photo.clean .pbar,#photo.clean .ptip{opacity:.25}
+#p_shoot{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
+#p_shoot:active{background:rgba(255,255,255,.7)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30;transition:opacity .35s}
+#shot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);z-index:40;padding:16px}
+#shot.on{display:flex}
+#shot .sbox{max-width:min(92vw,1100px);display:flex;flex-direction:column;gap:10px;align-items:center}
+#shot img{max-width:100%;max-height:70vh;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);-webkit-touch-callout:default;user-select:auto}
+#shot .stip{margin:0;color:rgba(255,255,255,.75);font-size:13px}
+#shot .sbtns{display:flex;gap:10px}
 .tb{position:absolute;pointer-events:auto;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:14px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;backdrop-filter:blur(4px)}
 .tb.dn{background:rgba(255,179,71,.45)}
 #steerzone{position:absolute;left:0;bottom:0;width:45%;height:55%;pointer-events:auto}
@@ -113,8 +131,23 @@ body.tm #fps{display:none}
   <div class="tb" id="t_dn" style="right:88px;bottom:196px;width:60px;height:52px">－</div>
   <div class="tb" id="t_cam" style="left:16px;top:50%;width:56px;height:48px;font-size:13px">視点</div>
   <div class="tb" id="t_pause" style="left:16px;top:calc(50% + 56px);width:56px;height:48px;font-size:13px">II</div>
+  <div class="tb" id="t_light" style="left:16px;top:calc(50% + 112px);width:56px;height:48px;font-size:13px">ライト</div>
+  <div class="tb" id="t_photo" style="left:16px;top:calc(50% - 56px);width:56px;height:48px;font-size:13px">写真</div>
 </div>
 
+<div id="photo">
+  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_tod">時間帯</button><button id="p_hud">UIを薄く</button></div>
+  <button id="p_shoot" aria-label="撮影"></button>
+</div>
+<div id="shot">
+  <div class="sbox">
+    <img id="shotimg" alt="撮った写真">
+    <p class="stip" id="stip">画像を長押ししても保存できます</p>
+    <div class="sbtns"><button id="s_save" class="go">保存する</button><button id="s_close" class="go sub">撮り直す</button></div>
+  </div>
+</div>
+
+<div id="flash"></div>
 <div id="count" class="num"></div>
 <div id="results"></div>
 <div id="menu">
@@ -126,6 +159,7 @@ body.tm #fps{display:none}
     <div class="pane" id="p_online" hidden><div id="online"></div></div>
     <button class="go" id="start">走り出す</button>
     <button class="go sub" id="restart" hidden>スタート地点からやり直す</button>
+    <button class="go sub" id="photobtn" hidden>フォトモード（車の写真を撮る）</button>
     <div class="help">
       <b>W</b><b>↑</b>アクセル　<b>S</b><b>↓</b>ブレーキ／バック　<b>A</b><b>D</b>ハンドル　<b>Space</b>サイドブレーキ<br>
       <b>E</b>シフトアップ　<b>Q</b>シフトダウン（MT）　<b>C</b>視点　<b>H</b>ライト　<b>R</b>道路に戻る　<b>T</b>時間帯　<b>Esc</b>ポーズ<br>
