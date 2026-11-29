@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com wss://*.workers.dev; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' data: https://*.googleapis.com wss://*.workers.dev; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>仲間内 首都高</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,7 +119,7 @@ body.tm #fps{display:none}
 <div id="results"></div>
 <div id="menu">
   <div class="card">
-    <div class="sign"><h1 id="mtitle">首都高ナイトラン</h1><p id="msub">C1 都心環状線 → 台場線 → 湾岸線 → 羽田線　全長 約<span id="tlen" class="num">12</span>km 周回</p></div>
+    <div class="sign"><h1 id="mtitle">首都高ナイトラン</h1><p id="msub"><span id="cname">フルコース</span>　全長 約<span id="tlen" class="num">37</span>km 周回　実際の首都高の線形（地図データ © OpenStreetMap contributors）</p></div>
     <div class="tabs" role="tablist"><button data-tab="run" class="on" role="tab">走行設定</button><button data-tab="garage" role="tab">ガレージ</button><button data-tab="online" role="tab" id="tabonline">みんなで走る</button></div>
     <div class="pane" id="p_run"><div id="opts"></div></div>
     <div class="pane" id="p_garage" hidden><div id="wallet"></div><div id="garage"></div></div>
