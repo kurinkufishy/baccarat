@@ -2,6 +2,22 @@
 import { FREE_CARS, findCar } from "./cars.js";
 
 export const DRIVE = { MAX: 12, RATE: { perSec: 30, burst: 60 }, START_MS: 6000, RACE_TTL: 15 * 60_000, MAX_LAPS: 5 };
+// a player's own 3D model is passed straight from their browser to a friend's in chunks; the server only forwards it
+export const MDL = { MAX_SIZE: 30_000_000, CHUNK: 48_000, MAX_CHUNKS: 900, MAX_MSG: 60_000, RATE: { perSec: 80, burst: 160 } };
+/** { h, size, rot, flip } describing a shared model, or null. */
+export function cleanMdl(x) {
+  if (!x || typeof x !== "object") return null;
+  if (typeof x.h !== "string" || !/^[0-9a-f]{16}$/.test(x.h)) return null;
+  if (!Number.isInteger(x.size) || x.size < 1 || x.size > MDL.MAX_SIZE) return null;
+  return { h: x.h, size: x.size, rot: x.rot ? 1 : 0, flip: x.flip ? 1 : 0 };
+}
+/** One forwarded chunk, or null. */
+export function cleanChunk(m) {
+  if (typeof m.to !== "string" || m.to.length > 128 || typeof m.h !== "string" || !/^[0-9a-f]{16}$/.test(m.h)) return null;
+  if (!Number.isInteger(m.n) || m.n < 1 || m.n > MDL.MAX_CHUNKS || !Number.isInteger(m.i) || m.i < 0 || m.i >= m.n) return null;
+  if (typeof m.d !== "string" || m.d.length > MDL.CHUNK || !/^[A-Za-z0-9+/=]*$/.test(m.d)) return null;
+  return { h: m.h, i: m.i, n: m.n, d: m.d };
+}
 
 export function cleanRoom(s) {
   return typeof s === "string" && /^[A-Za-z0-9_-]{1,16}$/.test(s) ? s : null;
@@ -13,7 +29,7 @@ export function cleanMeta(m, owned) {
   let car = typeof m.car === "string" && findCar(m.car) ? m.car : FREE_CARS[0];
   if (owned && !FREE_CARS.includes(car) && !owned.includes(car)) car = FREE_CARS[0];
   const paint = Number.isInteger(m.paint) && m.paint >= 0 && m.paint < 10 ? m.paint : 0;
-  return { name, car, paint };
+  return { name, car, paint, mdl: cleanMdl(m.mdl) };
 }
 const LIM = [1e5, 1e4, 1e5, 100, 200, 200, 2, 20000, 1, 1, 1e5, 9];
 /** Car state: [x, y, z, heading, vx, vz, steer, rpm, brake, lights, s(track pos), gear]. Rejects anything odd. */

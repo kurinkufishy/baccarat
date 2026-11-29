@@ -2,7 +2,7 @@
 // Nothing about money happens here; buying cars goes through the Casino (action "carBuy").
 import { DurableObject } from "cloudflare:workers";
 import { verifyIdToken } from "./auth.js";
-import { DRIVE, cleanMeta, cleanState, newRace, raceOpen, finishRace } from "./drive-core.js";
+import { DRIVE, MDL, cleanMeta, cleanState, cleanChunk, newRace, raceOpen, finishRace } from "./drive-core.js";
 
 const MAX_MSG = 2048;
 
@@ -11,6 +11,7 @@ export class Drive extends DurableObject {
     super(ctx, env);
     this.env = env;
     this.buckets = new Map();
+    this.mdlBuckets = new Map();
     this.race = null;
     this.ready = ctx.blockConcurrencyWhile(async () => { this.race = (await ctx.storage.get("race")) || null; });
   }
@@ -27,7 +28,7 @@ export class Drive extends DurableObject {
 
   peers() {
     const out = [];
-    for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid) out.push({ uid: a.uid, name: a.name, car: a.car, paint: a.paint }); }
+    for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid) out.push({ uid: a.uid, name: a.name, car: a.car, paint: a.paint, mdl: a.mdl || null }); }
     return out;
   }
   send(ws, obj) { obj.now = Date.now(); try { ws.send(JSON.stringify(obj)); } catch { /* closing */ } }
@@ -36,11 +37,12 @@ export class Drive extends DurableObject {
     const s = JSON.stringify(obj);
     for (const ws of this.ctx.getWebSockets()) { if (ws === except) continue; const a = ws.deserializeAttachment(); if (a && a.uid) { try { ws.send(s); } catch { /* closing */ } } }
   }
-  allow(ws) {
+  toUid(uid) { for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.uid === uid) return ws; } return null; }
+  allow(ws, map = this.buckets, R = DRIVE.RATE) {
     const now = Date.now();
-    let b = this.buckets.get(ws);
-    if (!b) { b = { t: now, n: DRIVE.RATE.burst }; this.buckets.set(ws, b); }
-    b.n = Math.min(DRIVE.RATE.burst, b.n + ((now - b.t) / 1000) * DRIVE.RATE.perSec); b.t = now;
+    let b = map.get(ws);
+    if (!b) { b = { t: now, n: R.burst }; map.set(ws, b); }
+    b.n = Math.min(R.burst, b.n + ((now - b.t) / 1000) * R.perSec); b.t = now;
     if (b.n < 1) return false;
     b.n -= 1; return true;
   }
@@ -48,12 +50,20 @@ export class Drive extends DurableObject {
 
   async webSocketMessage(ws, raw) {
     await this.ready;
-    if (typeof raw !== "string" || raw.length > MAX_MSG) { ws.close(1009, "too big"); return; }
+    if (typeof raw !== "string" || raw.length > MDL.MAX_MSG) { ws.close(1009, "too big"); return; }
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object" || typeof m.type !== "string") return;
-    if (!this.allow(ws)) return;
+    if (raw.length > MAX_MSG && m.type !== "mdl") { ws.close(1009, "too big"); return; }
     const att = ws.deserializeAttachment() || {};
     const now = Date.now();
+    // model chunks: forwarded to the one friend who asked, nothing is kept
+    if (m.type === "mdl") {
+      if (!att.uid || !this.allow(ws, this.mdlBuckets, MDL.RATE)) return;
+      const c = cleanChunk(m), to = c && this.toUid(m.to);
+      if (to) this.send(to, { type: "mdl", from: att.uid, ...c });
+      return;
+    }
+    if (!this.allow(ws)) return;
 
     if (m.type === "auth") {
       try {
@@ -80,6 +90,12 @@ export class Drive extends DurableObject {
       const meta = cleanMeta({ ...att, ...m, name: att.name }, owned);
       ws.serializeAttachment({ ...att, ...meta });
       this.broadcast({ type: "meta", u: att.uid, ...meta });
+      return;
+    }
+    if (m.type === "mreq") {
+      if (typeof m.to !== "string" || typeof m.h !== "string" || !/^[0-9a-f]{16}$/.test(m.h)) return;
+      const to = this.toUid(m.to);
+      if (to) this.send(to, { type: "mreq", from: att.uid, h: m.h });
       return;
     }
     if (m.type === "race") {
@@ -110,13 +126,13 @@ export class Drive extends DurableObject {
   }
 
   async webSocketClose(ws, code) {
-    this.buckets.delete(ws);
+    this.buckets.delete(ws); this.mdlBuckets.delete(ws);
     const a = ws.deserializeAttachment() || {};
     if (a.uid) this.broadcast({ type: "leave", uid: a.uid }, ws);
     try { ws.close(code, "bye"); } catch { /* already closed */ }
   }
   async webSocketError(ws) {
-    this.buckets.delete(ws);
+    this.buckets.delete(ws); this.mdlBuckets.delete(ws);
     const a = ws.deserializeAttachment() || {};
     if (a.uid) this.broadcast({ type: "leave", uid: a.uid }, ws);
   }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Core, freshData } from "../src/core.js";
 import * as G from "../src/game.js";
 import { CARS } from "../src/cars.js";
-import { cleanRoom, cleanMeta, cleanState, newRace, raceOpen, finishRace, DRIVE } from "../src/drive-core.js";
+import { cleanRoom, cleanMeta, cleanState, cleanMdl, cleanChunk, newRace, raceOpen, finishRace, DRIVE, MDL } from "../src/drive-core.js";
 
 const no = (fn, re) => assert.throws(fn, (e) => e.constructor.name === "GameError" && (!re || re.test(e.message)));
 
@@ -31,7 +31,7 @@ test("room names, meta and car state are cleaned", () => {
   assert.equal(cleanRoom("main"), "main");
   assert.equal(cleanRoom("a b"), null);
   assert.equal(cleanRoom("x".repeat(17)), null);
-  assert.deepEqual(cleanMeta({ name: " <b>たろう</b> ", car: "gtr", paint: 2 }, ["gtr"]), { name: "bたろう/b", car: "gtr", paint: 2 });
+  assert.deepEqual(cleanMeta({ name: " <b>たろう</b> ", car: "gtr", paint: 2 }, ["gtr"]), { name: "bたろう/b", car: "gtr", paint: 2, mdl: null });
   assert.equal(cleanMeta({ name: "", car: "gtr" }, []).car, "ae"); // not owned -> free car
   assert.equal(cleanMeta({ car: "zzz", paint: 99 }, []).paint, 0);
   const ok = [1, 2, 3, 0.5, 10, -10, 0.1, 6000, 0, 1, 1234.5, 3];
@@ -55,4 +55,15 @@ test("races: grid, finish order, no early or double finishes", () => {
   assert.deepEqual(r.results.map((x) => x.uid), ["a", "b"]);
   assert.equal(finishRace(r, "c", "C", 400, start + 410_000), true);
   assert.equal(raceOpen(r, start + 410_000), false);
+});
+
+test("shared model descriptor and chunks are validated", () => {
+  assert.deepEqual(cleanMdl({ h: "0123456789abcdef", size: 1000, rot: 1, flip: 0, extra: 1 }), { h: "0123456789abcdef", size: 1000, rot: 1, flip: 0 });
+  assert.equal(cleanMdl({ h: "XYZ", size: 10 }), null);
+  assert.equal(cleanMdl({ h: "0123456789abcdef", size: MDL.MAX_SIZE + 1 }), null);
+  assert.equal(cleanMeta({ car: "ae", mdl: { h: "0123456789abcdef", size: 5 } }, []).mdl.h, "0123456789abcdef");
+  assert.deepEqual(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 0, n: 2, d: "QUJD" }), { h: "0123456789abcdef", i: 0, n: 2, d: "QUJD" });
+  assert.equal(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 2, n: 2, d: "QUJD" }), null);
+  assert.equal(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 0, n: 1, d: "<script>" }), null);
+  assert.equal(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 0, n: 1, d: "A".repeat(MDL.CHUNK + 1) }), null);
 });
