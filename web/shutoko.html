@@ -44,7 +44,10 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #photo .pbar button.lit{background:rgba(255,226,140,.35);border-color:rgba(255,226,140,.85)}
 #photo .ptip{color:rgba(255,255,255,.75);font-size:13px}
 #photo .pgrow{flex:1}
-#photo.clean .pbar,#photo.clean .ptip{opacity:.25}
+#photo.clean .pbar,#photo.clean #p_shoot{display:none}
+#photo .phint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);color:rgba(255,255,255,.55);font-size:12px;display:none;pointer-events:none}
+#photo.clean .phint{display:block;animation:phfade 2.5s forwards}
+@keyframes phfade{0%,60%{opacity:1}100%{opacity:0}}
 #p_shoot{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
 #p_shoot:active{background:rgba(255,255,255,.7)}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30;transition:opacity .35s}
@@ -136,8 +139,9 @@ body.tm #fps{display:none}
 </div>
 
 <div id="photo">
-  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_tod">時間帯</button><button id="p_hud">UIを薄く</button></div>
+  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_tod">時間帯</button><button id="p_hud">UI非表示</button></div>
   <button id="p_shoot" aria-label="撮影"></button>
+  <div class="phint">タップでUIを表示</div>
 </div>
 <div id="shot">
   <div class="sbox">
