@@ -5,6 +5,7 @@ export const CARS = [
   { id: "s13", price: 40_000 },
   { id: "sil", price: 50_000 },
   { id: "fd", price: 120_000 },
+  { id: "alph", price: 60_000 },
   { id: "chs", price: 150_000 },
   { id: "r34", price: 800_000 },
   { id: "busA", price: 300_000 },
