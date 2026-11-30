@@ -36,7 +36,8 @@ export function cleanChunk(m) {
 }
 
 export function cleanRoom(s) {
-  return typeof s === "string" && /^[A-Za-z0-9_-]{1,16}$/.test(s) ? s : null;
+  // "name" or "name~course" (each map has its own rooms)
+  return typeof s === "string" && /^[A-Za-z0-9_-]{1,16}(~[a-z0-9]{1,12})?$/.test(s) ? s : null;
 }
 /** name / car / paint from the client. Unknown cars fall back to the free one. */
 export function cleanMeta(m, owned) {
@@ -47,8 +48,8 @@ export function cleanMeta(m, owned) {
   const paint = Number.isInteger(m.paint) && m.paint >= 0 && m.paint < 10 ? m.paint : 0;
   return { name, car, paint, mdl: cleanMdl(m.mdl), liv: cleanLiv(m.liv), plate: cleanPlate(m.plate) };
 }
-const LIM = [1e5, 1e4, 1e5, 100, 200, 200, 2, 20000, 1, 1, 1e5, 9];
-/** Car state: [x, y, z, heading, vx, vz, steer, rpm, brake, lights, s(track pos), gear]. Rejects anything odd. */
+const LIM = [1e5, 1e4, 1e5, 100, 200, 200, 2, 20000, 1, 63, 1e5, 9];
+/** Car state: [x, y, z, heading, vx, vz, steer, rpm, brake, lamp bits (1 head, 2 position, 4 fog, 8/16 signals), s(track pos), gear]. Rejects anything odd. */
 export function cleanState(p) {
   if (!Array.isArray(p) || p.length !== LIM.length) return null;
   const out = new Array(LIM.length);

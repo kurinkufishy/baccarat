@@ -30,6 +30,9 @@ test("carBuy takes chips once and keeps the car", () => {
 test("room names, meta and car state are cleaned", () => {
   assert.equal(cleanRoom("main"), "main");
   assert.equal(cleanRoom("a b"), null);
+  assert.equal(cleanRoom("main~daikoku"), "main~daikoku");
+  assert.equal(cleanRoom("main~"), null);
+  assert.equal(cleanRoom("main~Dai koku"), null);
   assert.equal(cleanRoom("x".repeat(17)), null);
   assert.deepEqual(cleanMeta({ name: " <b>たろう</b> ", car: "gtr", paint: 2 }, ["gtr"]), { name: "bたろう/b", car: "gtr", paint: 2, mdl: null, liv: null, plate: "" });
   assert.equal(cleanMeta({ name: "", car: "gtr" }, []).car, "ae"); // not owned -> free car
