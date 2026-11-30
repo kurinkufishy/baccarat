@@ -69,7 +69,7 @@ test("shared model descriptor and chunks are validated", () => {
 });
 
 test("wrap descriptor and number plate are cleaned", () => {
-  assert.deepEqual(cleanLiv({ h: "0123456789abcdef", size: 1000, m: 7 }), { h: "0123456789abcdef", size: 1000, m: 3 });
+  assert.deepEqual(cleanLiv({ h: "0123456789abcdef", size: 1000, m: 0x1ffff }), { h: "0123456789abcdef", size: 1000, m: 0xffff });
   assert.equal(cleanLiv({ h: "0123456789abcdef", size: 9_000_000 }), null);
   assert.equal(cleanPlate("品川|300|さ|8686"), "品川|300|さ|8686");
   assert.equal(cleanPlate("<b>|300|さ|8686"), "");

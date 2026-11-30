@@ -16,7 +16,7 @@ export function cleanLiv(x) {
   if (!x || typeof x !== "object") return null;
   if (typeof x.h !== "string" || !/^[0-9a-f]{16}$/.test(x.h)) return null;
   if (!Number.isInteger(x.size) || x.size < 1 || x.size > 3_000_000) return null;
-  return { h: x.h, size: x.size, m: Number.isInteger(x.m) ? x.m & 3 : 0 };
+  return { h: x.h, size: x.size, m: Number.isInteger(x.m) ? x.m & 0xffff : 0 };
 }
 /** Number plate "地名|分類|かな|番号" — only kana/kanji/digits, or "". */
 export function cleanPlate(s) {
