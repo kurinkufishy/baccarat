@@ -82,7 +82,13 @@ export class Drive extends DurableObject {
 
     if (m.type === "st") {
       const p = cleanState(m.p);
-      if (p) this.broadcast({ type: "st", u: att.uid, p }, ws);
+      if (p) {
+        // the sender's own (server-clock) time of the sample and its race lap count, when sane: friends interpolate on these
+        const o = { type: "st", u: att.uid, p };
+        if (typeof m.t === "number" && Number.isFinite(m.t) && Math.abs(m.t - Date.now()) < 10_000) o.t = Math.round(m.t);
+        if (Number.isInteger(m.k) && m.k >= 0 && m.k < 100) o.k = m.k;
+        this.broadcast(o, ws);
+      }
       return;
     }
     if (m.type === "meta") {
