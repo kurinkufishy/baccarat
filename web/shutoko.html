@@ -61,7 +61,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 .tb{position:absolute;pointer-events:auto;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:14px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;backdrop-filter:blur(4px)}
 .tb.dn{background:rgba(255,179,71,.45)}
 #steerzone{position:absolute;left:0;bottom:0;width:45%;height:55%;pointer-events:auto}
-#steerknob{position:absolute;width:86px;height:86px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);left:120px;bottom:70px;transform:translate(-50%,50%)}
+#steerknob{position:absolute;width:132px;height:132px;left:130px;bottom:90px;transform:translate(-50%,50%);opacity:.7;transition:opacity .15s;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}#steerknob.on{opacity:.95;transition:opacity .15s}#steerknob svg{width:100%;height:100%;display:block}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-start;padding:max(4vw,16px);background:linear-gradient(90deg,rgba(0,0,0,.85) 0%,rgba(0,0,0,.55) 45%,rgba(0,0,0,0) 75%);overflow:auto}
 .card{width:min(520px,100%);max-height:100%;overflow:auto;padding-right:4px}
 .sign{background:var(--sign);border:3px solid #fff;border-radius:10px;padding:12px 18px;margin-bottom:10px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -143,7 +143,7 @@ body.tm #fps{display:none}
 </div>
 
 <div id="touch">
-  <div id="steerzone"><div id="steerknob"></div></div>
+  <div id="steerzone"><div id="steerknob"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/><circle cx="50" cy="50" r="11" fill="rgba(255,255,255,.9)"/><path d="M10 47 Q50 38 90 47 L90 55 Q72 52 58 60 L54 90 L46 90 L42 60 Q28 52 10 55 Z" fill="rgba(255,255,255,.9)"/><rect x="47" y="5" width="6" height="10" rx="2" fill="#ffb347"/></svg></div></div>
   <div class="tb" id="t_gas" style="right:20px;bottom:30px;width:96px;height:150px">アクセル</div>
   <div class="tb" id="t_brk" style="right:128px;bottom:30px;width:96px;height:110px">ブレーキ</div>
   <div class="tb" id="t_hb" style="right:236px;bottom:30px;width:80px;height:80px;font-size:14px">サイド</div>
