@@ -11,6 +11,22 @@ export function cleanMdl(x) {
   if (!Number.isInteger(x.size) || x.size < 1 || x.size > MDL.MAX_SIZE) return null;
   return { h: x.h, size: x.size, rot: x.rot ? 1 : 0, flip: x.flip ? 1 : 0 };
 }
+/** { h, size, m } describing a shared wrap picture (m: bit0 = also on top, bit1 = stretched), or null. */
+export function cleanLiv(x) {
+  if (!x || typeof x !== "object") return null;
+  if (typeof x.h !== "string" || !/^[0-9a-f]{16}$/.test(x.h)) return null;
+  if (!Number.isInteger(x.size) || x.size < 1 || x.size > 3_000_000) return null;
+  return { h: x.h, size: x.size, m: Number.isInteger(x.m) ? x.m & 3 : 0 };
+}
+/** Number plate "地名|分類|かな|番号" — only kana/kanji/digits, or "". */
+export function cleanPlate(s) {
+  if (typeof s !== "string") return "";
+  const f = s.split("|");
+  if (f.length !== 4) return "";
+  const area = f[0].replace(/[^\u3040-\u30ff\u4e00-\u9fff]/g, "").slice(0, 4), cls = f[1].replace(/[^0-9A-Za-z]/g, "").slice(0, 3);
+  const kana = f[2].replace(/[^\u3040-\u309f]/g, "").slice(0, 1), num = f[3].replace(/[^0-9]/g, "").slice(0, 4);
+  return area && cls && kana && num ? [area, cls, kana, num].join("|") : "";
+}
 /** One forwarded chunk, or null. */
 export function cleanChunk(m) {
   if (typeof m.to !== "string" || m.to.length > 128 || typeof m.h !== "string" || !/^[0-9a-f]{16}$/.test(m.h)) return null;
@@ -29,7 +45,7 @@ export function cleanMeta(m, owned) {
   let car = typeof m.car === "string" && findCar(m.car) ? m.car : FREE_CARS[0];
   if (owned && !FREE_CARS.includes(car) && !owned.includes(car)) car = FREE_CARS[0];
   const paint = Number.isInteger(m.paint) && m.paint >= 0 && m.paint < 10 ? m.paint : 0;
-  return { name, car, paint, mdl: cleanMdl(m.mdl) };
+  return { name, car, paint, mdl: cleanMdl(m.mdl), liv: cleanLiv(m.liv), plate: cleanPlate(m.plate) };
 }
 const LIM = [1e5, 1e4, 1e5, 100, 200, 200, 2, 20000, 1, 1, 1e5, 9];
 /** Car state: [x, y, z, heading, vx, vz, steer, rpm, brake, lights, s(track pos), gear]. Rejects anything odd. */
