@@ -15,3 +15,6 @@ export const CARS = [
 ];
 export const FREE_CARS = CARS.filter((c) => c.price === 0).map((c) => c.id);
 export const findCar = (id) => CARS.find((c) => c.id === id) || null;
+
+/** Buses: free to drive in bus-course rooms. */
+export const BUS_CARS = ["busA", "busB"];

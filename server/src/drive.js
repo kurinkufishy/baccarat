@@ -2,6 +2,7 @@
 // Nothing about money happens here; buying cars goes through the Casino (action "carBuy").
 import { DurableObject } from "cloudflare:workers";
 import { verifyIdToken } from "./auth.js";
+import { BUS_CARS } from "./cars.js";
 import { DRIVE, MDL, cleanMeta, cleanState, cleanChunk, newRace, raceOpen, finishRace } from "./drive-core.js";
 
 const MAX_MSG = 2048;
@@ -13,11 +14,13 @@ export class Drive extends DurableObject {
     this.buckets = new Map();
     this.mdlBuckets = new Map();
     this.race = null;
-    this.ready = ctx.blockConcurrencyWhile(async () => { this.race = (await ctx.storage.get("race")) || null; });
+    this.ready = ctx.blockConcurrencyWhile(async () => { this.race = (await ctx.storage.get("race")) || null; this.busRoom = !!(await ctx.storage.get("busRoom")); });
   }
 
-  async fetch() {
+  async fetch(request) {
     await this.ready;
+    // rooms on the bus course ("name~bus"): every bus may be driven there without owning it
+    try { const r = new URL(request.url).searchParams.get("room") || ""; if (r.endsWith("~bus") && !this.busRoom) { this.busRoom = true; await this.ctx.storage.put("busRoom", true); } } catch { /* ignore */ }
     if (this.ctx.getWebSockets().length >= DRIVE.MAX * 2) return new Response("room is full", { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -122,6 +125,10 @@ export class Drive extends DurableObject {
 
   /** Cars this account owns, asked from the Casino object (the only place that knows chips and garages). */
   async ownedCars(uid) {
+    if (this.busRoom) return [...(await this.ownedCarsReal(uid)), ...BUS_CARS];
+    return this.ownedCarsReal(uid);
+  }
+  async ownedCarsReal(uid) {
     try {
       const stub = this.env.CASINO.get(this.env.CASINO.idFromName("main"));
       const r = await stub.fetch("https://internal/garage?uid=" + encodeURIComponent(uid));
