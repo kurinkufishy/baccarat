@@ -28,7 +28,7 @@ export class Drive extends DurableObject {
 
   peers() {
     const out = [];
-    for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid) out.push({ uid: a.uid, name: a.name, car: a.car, paint: a.paint, mdl: a.mdl || null }); }
+    for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid) out.push({ uid: a.uid, name: a.name, car: a.car, paint: a.paint, mdl: a.mdl || null, liv: a.liv || null, plate: a.plate || "" }); }
     return out;
   }
   send(ws, obj) { obj.now = Date.now(); try { ws.send(JSON.stringify(obj)); } catch { /* closing */ } }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Core, freshData } from "../src/core.js";
 import * as G from "../src/game.js";
 import { CARS } from "../src/cars.js";
-import { cleanRoom, cleanMeta, cleanState, cleanMdl, cleanChunk, newRace, raceOpen, finishRace, DRIVE, MDL } from "../src/drive-core.js";
+import { cleanRoom, cleanMeta, cleanState, cleanMdl, cleanChunk, cleanLiv, cleanPlate, newRace, raceOpen, finishRace, DRIVE, MDL } from "../src/drive-core.js";
 
 const no = (fn, re) => assert.throws(fn, (e) => e.constructor.name === "GameError" && (!re || re.test(e.message)));
 
@@ -31,7 +31,7 @@ test("room names, meta and car state are cleaned", () => {
   assert.equal(cleanRoom("main"), "main");
   assert.equal(cleanRoom("a b"), null);
   assert.equal(cleanRoom("x".repeat(17)), null);
-  assert.deepEqual(cleanMeta({ name: " <b>たろう</b> ", car: "gtr", paint: 2 }, ["gtr"]), { name: "bたろう/b", car: "gtr", paint: 2, mdl: null });
+  assert.deepEqual(cleanMeta({ name: " <b>たろう</b> ", car: "gtr", paint: 2 }, ["gtr"]), { name: "bたろう/b", car: "gtr", paint: 2, mdl: null, liv: null, plate: "" });
   assert.equal(cleanMeta({ name: "", car: "gtr" }, []).car, "ae"); // not owned -> free car
   assert.equal(cleanMeta({ car: "zzz", paint: 99 }, []).paint, 0);
   const ok = [1, 2, 3, 0.5, 10, -10, 0.1, 6000, 0, 1, 1234.5, 3];
@@ -66,4 +66,13 @@ test("shared model descriptor and chunks are validated", () => {
   assert.equal(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 2, n: 2, d: "QUJD" }), null);
   assert.equal(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 0, n: 1, d: "<script>" }), null);
   assert.equal(cleanChunk({ to: "u1", h: "0123456789abcdef", i: 0, n: 1, d: "A".repeat(MDL.CHUNK + 1) }), null);
+});
+
+test("wrap descriptor and number plate are cleaned", () => {
+  assert.deepEqual(cleanLiv({ h: "0123456789abcdef", size: 1000, m: 7 }), { h: "0123456789abcdef", size: 1000, m: 3 });
+  assert.equal(cleanLiv({ h: "0123456789abcdef", size: 9_000_000 }), null);
+  assert.equal(cleanPlate("品川|300|さ|8686"), "品川|300|さ|8686");
+  assert.equal(cleanPlate("<b>|300|さ|8686"), "");
+  assert.equal(cleanPlate("横浜|500|わ|12a3x4"), "横浜|500|わ|1234");
+  assert.equal(cleanPlate(42), "");
 });
