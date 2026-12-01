@@ -670,3 +670,25 @@ test("duels: offer, accept, decline, expire", () => {
   assert.equal(c.d.duels[0].status, "expired");
   assert.ok(c.d.chat.some((m) => m.uid === "sys"), "duels are announced in chat"); assert.equal(c.d.players.a.chips + c.d.players.b.chips, 20000);
 });
+
+test("首都高 adverts: buy, renew, limits, remove", async () => {
+  const { AD } = await import("../src/core.js");
+  const h = "a".repeat(64);
+  act("join", "ad1", { name: "広告主" }); act("join", "ad2", { name: "ふたり目" });
+  P("ad1").chips = AD.PRICE * 10; P("ad2").chips = AD.PRICE - 1;
+  no(() => act("adBuy", "ad1", { k: "x", h }), /場所/);
+  no(() => act("adBuy", "ad1", { k: "1,2,0", h: "zz" }), /写真/);
+  const r = act("adBuy", "ad1", { k: "12,-34,2", h });
+  assert.equal(r.chips, AD.PRICE * 9);
+  assert.equal(core.adsLive(clock)["12,-34,2"].name, "広告主");
+  no(() => act("adBuy", "ad2", { k: "12,-34,2", h }), /他の人/);
+  no(() => act("adBuy", "ad2", { k: "1,1,0", h }), /チップ/);
+  const until = core.d.ads["12,-34,2"].until;
+  act("adBuy", "ad1", { k: "12,-34,2", h: "b".repeat(64) });
+  assert.equal(core.d.ads["12,-34,2"].until, until + AD.DAYS * 86_400_000);
+  act("adBuy", "ad1", { k: "1,1,0", h }); act("adBuy", "ad1", { k: "1,1,1", h });
+  no(() => act("adBuy", "ad1", { k: "1,1,3", h }), /まで/);
+  no(() => act("adRemove", "ad2", { k: "1,1,0" }), /自分/);
+  act("adRemove", "ad1", { k: "1,1,0" });
+  assert.equal(core.adsLive(clock)["1,1,0"], undefined);
+});

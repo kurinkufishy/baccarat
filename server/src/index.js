@@ -11,7 +11,7 @@ export { Drive } from "./drive.js";
 
 const MAX_SOCKETS = 300, MAX_PER_USER = 6, MAX_MSG = 4096;
 const RATE = { perSec: 12, burst: 30 };
-const ACTIONS = new Set(["join", "setBets", "leave", "deposit", "repay", "give", "bjBet", "bjAct", "chat", "rename", "setFrame", "setBubble", "fxOpen", "fxClose", "rcBets", "hlOpen", "bank", "spBets", "pkSit", "pkTopUp", "pkLeave", "pkBack", "pkAct", "crBet", "crCancel", "crCash", "ccJoin", "ccLeave", "ccRoll", "duelOffer", "duelAnswer", "carBuy"]);
+const ACTIONS = new Set(["adBuy", "adRemove", "join", "setBets", "leave", "deposit", "repay", "give", "bjBet", "bjAct", "chat", "rename", "setFrame", "setBubble", "fxOpen", "fxClose", "rcBets", "hlOpen", "bank", "spBets", "pkSit", "pkTopUp", "pkLeave", "pkBack", "pkAct", "crBet", "crCancel", "crCash", "ccJoin", "ccLeave", "ccRoll", "duelOffer", "duelAnswer", "carBuy"]);
 const FX_WATCH_MS = 60_000; // a page counts as watching the FX market for this long after its last fxWatch
 
 const csv = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -22,11 +22,78 @@ function originOk(req, env) {
   return env.ALLOW_LOCALHOST === "1" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 }
 
+const ADIMG_MAX = 400_000;
+function corsHeaders(req, env) {
+  const o = req.headers.get("Origin") || "";
+  const ok = csv(env.ALLOWED_ORIGINS).includes(o) || (env.ALLOW_LOCALHOST === "1" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+  return ok ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Vary": "Origin" } : {};
+}
+/** What kind of picture the bytes are (by their first bytes), or null. */
+export function imageType(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return null;
+}
+
+/** Advert photos, stored by their SHA-256 (so the same photo is kept once). Each account may upload a few a day. */
+export class AdImages extends DurableObject {
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/get") {
+      const v = await this.ctx.storage.get("img:" + url.searchParams.get("h"));
+      return v ? new Response(v.bytes, { headers: { "Content-Type": v.type } }) : new Response("not found", { status: 404 });
+    }
+    if (url.pathname === "/put" && req.method === "PUT") {
+      const uid = url.searchParams.get("uid") || "", type = url.searchParams.get("type") || "", day = Math.floor(Date.now() / 86_400_000);
+      const q = (await this.ctx.storage.get("q:" + uid)) || { day, n: 0 };
+      if (q.day !== day) { q.day = day; q.n = 0; }
+      if (q.n >= 20) return Response.json({ error: "今日はもう写真を送れない（1日20枚まで）" }, { status: 429 });
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      if (!(await this.ctx.storage.get("img:" + h))) await this.ctx.storage.put("img:" + h, { bytes, type, uid, at: Date.now() });
+      q.n++; await this.ctx.storage.put("q:" + uid, q);
+      return Response.json({ h });
+    }
+    return new Response("not found", { status: 404 });
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/health") return new Response("ok");
     if (url.pathname === "/grants" || url.pathname === "/status") return env.CASINO.get(env.CASINO.idFromName("main")).fetch(req);
+    // 首都高 adverts: the list (public), photos by hash (public, never change), and uploading a photo (signed-in players)
+    if (url.pathname === "/ads" || url.pathname === "/adimg") {
+      const cors = corsHeaders(req, env);
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+      if (url.pathname === "/ads") {
+        if (req.method !== "GET") return new Response("method", { status: 405, headers: cors });
+        const r = await env.CASINO.get(env.CASINO.idFromName("main")).fetch("https://casino/ads");
+        return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      }
+      const store = env.ADIMG.get(env.ADIMG.idFromName("img"));
+      if (req.method === "GET") {
+        const h = url.searchParams.get("h") || "";
+        if (!/^[0-9a-f]{64}$/.test(h)) return new Response("bad", { status: 400, headers: cors });
+        const r = await store.fetch("https://img/get?h=" + h);
+        return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": r.headers.get("Content-Type") || "application/octet-stream", "Cache-Control": r.ok ? "public, max-age=31536000, immutable" : "no-store", "X-Content-Type-Options": "nosniff" } });
+      }
+      if (req.method !== "POST") return new Response("method", { status: 405, headers: cors });
+      if (!originOk(req, env)) return new Response("forbidden origin", { status: 403, headers: cors });
+      let uid;
+      try { uid = (await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, ""), env.FIREBASE_PROJECT_ID, env.TEST_JWKS ? { keyOverride: JSON.parse(env.TEST_JWKS) } : {})).uid; }
+      catch { return Response.json({ error: "ログインを確認できなかった" }, { status: 401, headers: cors }); }
+      const len = +(req.headers.get("Content-Length") || 0);
+      if (len > ADIMG_MAX) return Response.json({ error: "写真が大きすぎる" }, { status: 413, headers: cors });
+      const buf = await req.arrayBuffer();
+      if (buf.byteLength > ADIMG_MAX || buf.byteLength < 100) return Response.json({ error: "写真が大きすぎる / 小さすぎる" }, { status: 413, headers: cors });
+      const type = imageType(new Uint8Array(buf, 0, 12));
+      if (!type) return Response.json({ error: "JPEG / PNG / WebP の写真だけ" }, { status: 415, headers: cors });
+      const r = await store.fetch("https://img/put?uid=" + encodeURIComponent(uid) + "&type=" + encodeURIComponent(type), { method: "PUT", body: buf });
+      return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    }
     if (url.pathname === "/drive") {
       // 首都高 driving rooms: one Durable Object per room name
       if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
@@ -61,7 +128,7 @@ export class Casino extends DurableObject {
       else d[k] = v;
     }
     const core = new Core(null, { allowedEmails: csv(this.env.ALLOWED_EMAILS) });
-    for (const k of ["bac", "bacBets", "bacShoe", "bj", "bjBets", "bjShoe", "meta", "chat", "fx", "rc", "rcBets", "sp", "spBets", "pk", "pkDeck", "cr", "crBets", "crSecret", "cc", "duels"]) if (d[k] !== undefined) core.d[k] = d[k];
+    for (const k of ["bac", "bacBets", "bacShoe", "bj", "bjBets", "bjShoe", "meta", "chat", "fx", "rc", "rcBets", "sp", "spBets", "pk", "pkDeck", "cr", "crBets", "crSecret", "cc", "duels", "ads"]) if (d[k] !== undefined) core.d[k] = d[k];
     core.d.players = d.players;
     this.core = core;
     core.applyGrants(GRANTS, Date.now());
@@ -112,6 +179,7 @@ export class Casino extends DurableObject {
       const p = this.core.d.players[uid];
       return Response.json({ cars: p && Array.isArray(p.cars) ? p.cars : [] });
     }
+    if (path === "/ads") return Response.json(this.core.view("ads"));
     if (path === "/grants" || path === "/status") {
       this.core.applyGrants(GRANTS, Date.now());
       if (this.core.changed.size) await this.commit();

@@ -19,8 +19,8 @@ export class Drive extends DurableObject {
 
   async fetch(request) {
     await this.ready;
-    // rooms on the bus course ("name~bus"): every bus may be driven there without owning it
-    try { const r = new URL(request.url).searchParams.get("room") || ""; if (r.endsWith("~bus") && !this.busRoom) { this.busRoom = true; await this.ctx.storage.put("busRoom", true); } } catch { /* ignore */ }
+    // rooms on the bus courses ("name~bus", "name~buscity"): every bus may be driven there without owning it
+    try { const r = new URL(request.url).searchParams.get("room") || ""; if (/~bus(city)?$/.test(r) && !this.busRoom) { this.busRoom = true; await this.ctx.storage.put("busRoom", true); } } catch { /* ignore */ }
     if (this.ctx.getWebSockets().length >= DRIVE.MAX * 2) return new Response("room is full", { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
