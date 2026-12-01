@@ -40,6 +40,9 @@ export const freshPk = () => ({ stake: null, seats: [null, null, null, null, nul
 export const freshSp = () => ({ round: 1, phase: "paused", closesAt: 0, match: null, startAt: 0, endAt: 0, holdUntil: 0, ev: null, score: null, history: [], idle: 0, hadBets: false });
 export const freshRc = () => ({ round: 1, phase: "paused", closesAt: 0, card: null, startAt: 0, endAt: 0, holdUntil: 0, unit: 0, script: null, res: null, history: [], idle: 0, hadBets: false });
 const RENAME_COST = 1_000_000;
+/** 首都高 building adverts. */
+export const AD = { PRICE: 30_000, DAYS: 7, MAX_PER: 3, MAX: 300 };
+const AD_KEY = /^-?\d{1,4},-?\d{1,4},[0-3]$/;
 const BANK_RATE = 0.01; // per day
 const CHAT_KEEP = 50, CHAT_MAX = 120, CHAT_GAP_MS = 400;
 const freshStats = () => ({ n: 0, w: 0, l: 0, p: 0, wag: 0, prof: 0 });
@@ -98,6 +101,8 @@ export class Core {
       case "fxClose": return this.fxClose(uid, m.pos, now);
       case "setBubble": return this.setLook(uid, "bubble", A.BUBBLES, m.bubble);
       case "carBuy": return this.carBuy(uid, m.car);
+      case "adBuy": return this.adBuy(uid, m.k, m.h, now);
+      case "adRemove": return this.adRemove(uid, m.k, now);
       default: fail("その操作はできないよ");
     }
   }
@@ -178,6 +183,37 @@ export class Core {
     p.chips -= c.price; p.cars = [...cars, c.id];
     this.mark("p:" + uid);
     return { cars: p.cars, chips: p.chips };
+  }
+
+  /** 首都高: put my photo up as an advert on one face of a building ("ix,iz,face") for AD.DAYS days. */
+  adBuy(uid, k, h, now) {
+    const p = this.player(uid);
+    if (typeof k !== "string" || !AD_KEY.test(k)) fail("その場所には出せないよ");
+    if (typeof h !== "string" || !/^[0-9a-f]{64}$/.test(h)) fail("写真がおかしいよ");
+    const ads = this.adsLive(now), cur = ads[k];
+    if (cur && cur.uid !== uid) fail("そこはもう他の人の広告が出てるよ");
+    if (!cur && Object.values(ads).filter((a) => a.uid === uid).length >= AD.MAX_PER) fail(`広告は1人${AD.MAX_PER}か所まで`);
+    if (Object.keys(ads).length >= AD.MAX && !cur) fail("広告の枠がいっぱい");
+    if (p.chips < AD.PRICE) fail(`チップが足りない（${AD.PRICE.toLocaleString("ja-JP")} 必要）`);
+    p.chips -= AD.PRICE;
+    // renewing my own spot adds time on top of what is left
+    const until = Math.max(now, cur ? cur.until : now) + AD.DAYS * 86_400_000;
+    ads[k] = { h, uid, name: p.name, at: now, until };
+    this.d.ads = ads;
+    this.mark("p:" + uid, "ads");
+    return { chips: p.chips, ad: ads[k] };
+  }
+  adRemove(uid, k, now) {
+    const ads = this.adsLive(now);
+    if (!ads[k] || ads[k].uid !== uid) fail("自分の広告じゃないよ");
+    delete ads[k]; this.d.ads = ads; this.mark("ads");
+    return { ok: true };
+  }
+  /** Adverts still running (expired ones are dropped). */
+  adsLive(now) {
+    const out = {};
+    for (const [k, a] of Object.entries(this.d.ads || {})) if (a && a.until > now) out[k] = a;
+    return out;
   }
 
   /** Hand some of my own chips to a friend. */
@@ -1310,6 +1346,7 @@ export class Core {
     if (key === "duels") return d.duels || [];
     if (key === "meta") return { imported: !!d.meta.imported };
     if (key === "chat") return d.chat || [];
+    if (key === "ads") return this.adsLive(Date.now());
     if (key.startsWith("p:")) return d.players[key.slice(2)] || null;
     return undefined;
   }

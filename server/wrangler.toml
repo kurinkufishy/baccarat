@@ -12,6 +12,11 @@ class_name = "Casino"
 name = "DRIVE"
 class_name = "Drive"
 
+# 首都高 building adverts: the photos, by hash
+[[durable_objects.bindings]]
+name = "ADIMG"
+class_name = "AdImages"
+
 # Free plan: Durable Objects must use the SQLite storage backend.
 [[migrations]]
 tag = "v1"
@@ -20,6 +25,10 @@ new_sqlite_classes = ["Casino"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Drive"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["AdImages"]
 
 [vars]
 FIREBASE_PROJECT_ID = "baccarat-66fbc"

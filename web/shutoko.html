@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com wss://*.workers.dev; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com wss://*.workers.dev https://*.workers.dev; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>仲間内 首都高</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,6 +118,11 @@ body.tm #fps{display:none}
 .plist{display:flex;flex-direction:column;gap:4px;margin:6px 0}.plist div{padding:6px 10px;background:rgba(255,255,255,.07);border-radius:8px;display:flex;justify-content:space-between;gap:8px}
 .note{font-size:12.5px;opacity:.75;line-height:1.6}
 #tl .rank .big2{font-size:22px;font-weight:700;color:var(--amber)}#tl .rank small{font-size:12px;opacity:.7}#tl .rk{font-size:12px;opacity:.85}#tl .rk.me{color:var(--amber);opacity:1}
+#adpanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));background:rgba(14,16,20,.94);border:1px solid rgba(255,179,71,.5);border-radius:14px;padding:12px 14px;color:#fff;z-index:60;display:none;font-size:13.5px;backdrop-filter:blur(8px)}
+#adpanel.on{display:block}#adpanel .adh{font-weight:700;font-size:15px;color:var(--amber);display:flex;justify-content:space-between;align-items:center}#adpanel .x{cursor:pointer;font-size:22px;padding:0 6px;color:#fff;opacity:.8}
+#adpanel .ads{margin:6px 0 8px;opacity:.9}#adpanel .ada{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#adpanel button,#adpanel .filebtn{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:700 14px "Zen Kaku Gothic New",sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+#adpanel button.buy{background:var(--amber);color:#111;border:0}#adpanel button:disabled{opacity:.4;cursor:default}#adpanel .adw{margin-top:6px;font-size:12px;color:#ffb347}#adpanel .adn{margin-top:6px;font-size:11px;opacity:.6}
+#photo.adpick .phint{display:none}#p_ad.lit{background:var(--amber);color:#111}
 #count{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(48px,10vw,120px);font-weight:700;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.8);opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 #results{position:fixed;right:16px;top:220px;width:min(320px,80vw);background:var(--panel);border-radius:10px;padding:10px 12px;display:none;border-left:4px solid var(--amber)}
 #results .rh{font-weight:900;margin-bottom:6px}#results .rr{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;padding:3px 0}#results .rr.me{color:var(--amber)}
@@ -160,10 +165,11 @@ body.tm #fps{display:none}
 </div>
 
 <div id="photo">
-  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_hz">ハザード</button><button id="p_tod">時間帯</button><button id="p_hud">UI非表示</button></div>
+  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_hz">ハザード</button><button id="p_ad">広告を出す</button><button id="p_tod">時間帯</button><button id="p_hud">UI非表示</button></div>
   <button id="p_shoot" aria-label="撮影"></button>
   <div class="phint">タップでUIを表示</div>
 </div>
+<div id="adpanel" role="dialog" aria-label="ビルに広告を出す"></div>
 <div id="shot">
   <div class="sbox">
     <img id="shotimg" alt="撮った写真">
