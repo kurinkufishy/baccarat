@@ -15,23 +15,20 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       - name: download Kanto extract (Geofabrik)
         run: curl -sSfL -o kanto.osm.pbf https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf && ls -la kanto.osm.pbf
-      - name: cut the Shutoko corridor
+      - name: cut the 石02 area (signals, crossings, named junctions, roads, buildings with heights)
         run: |
-          mkdir -p data/osm_shutoko
-          osmium extract -b 139.715,35.530,139.800,35.705 kanto.osm.pbf -o area.osm.pbf --overwrite
-          # expressway graph with node ids (OSM XML)
-          osmium tags-filter area.osm.pbf w/highway=motorway,motorway_link,trunk,trunk_link n/highway=motorway_junction,toll_gantry -o roads.osm --overwrite
-          gzip -9 -c roads.osm > data/osm_shutoko/roads_full.osm.gz
-          # everything beside the road
-          osmium tags-filter area.osm.pbf nwr/building nwr/building:part nwr/natural=water,wood,scrub w/waterway nwr/railway=rail,subway,light_rail,monorail nwr/leisure=park,garden,pitch,golf_course nwr/landuse=grass,forest,recreation_ground,cemetery nwr/man_made=tower,lighthouse,chimney w/highway=primary,secondary,tertiary,trunk,unclassified,residential -o side.osm.pbf --overwrite
-          osmium export side.osm.pbf -f geojsonseq -o side.geojsonseq --overwrite
-          ls -la side.geojsonseq
-          python3 tools/osm_shutoko/corridor.py side.geojsonseq data/osm_shutoko/side.jsonl.gz
-          ls -la data/osm_shutoko
+          mkdir -p data/osm_i02
+          osmium extract -b 139.585,35.737,139.641,35.786 kanto.osm.pbf -o i02.osm.pbf --overwrite
+          osmium tags-filter i02.osm.pbf n/highway n/crossing n/junction n/traffic_signals n/public_transport n/amenity n/shop n/railway w/highway -o i02_road.osm --overwrite
+          gzip -9 -c i02_road.osm > data/osm_i02/roads.osm.gz
+          osmium tags-filter i02.osm.pbf nwr/building nwr/amenity nwr/shop nwr/leisure nwr/landuse nwr/natural nwr/railway nwr/man_made nwr/waterway nwr/power -o i02_side.osm.pbf --overwrite
+          osmium export i02_side.osm.pbf -f geojsonseq -o i02_side.geojsonseq --overwrite
+          gzip -9 -c i02_side.geojsonseq > data/osm_i02/side.geojsonseq.gz
+          ls -la data/osm_i02
       - name: commit data
         run: |
           git config user.name "osm-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/osm_shutoko
-          git commit -m "[data] OSM shutoko (Geofabrik Kanto)" || exit 0
+          git add data/osm_i02
+          git commit -m "[data] OSM 石02 (Geofabrik Kanto)" || exit 0
           git push
