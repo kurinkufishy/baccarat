@@ -15,20 +15,17 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       - name: download Kanto extract (Geofabrik)
         run: curl -sSfL -o kanto.osm.pbf https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf && ls -la kanto.osm.pbf
-      - name: cut the 石02 area (signals, crossings, named junctions, roads, buildings with heights)
+      - name: cut the 芝浦PA area (everything)
         run: |
-          mkdir -p data/osm_i02
-          osmium extract -b 139.585,35.737,139.641,35.786 kanto.osm.pbf -o i02.osm.pbf --overwrite
-          osmium tags-filter i02.osm.pbf n/highway n/crossing n/junction n/traffic_signals n/public_transport n/amenity n/shop n/railway w/highway -o i02_road.osm --overwrite
-          gzip -9 -c i02_road.osm > data/osm_i02/roads.osm.gz
-          osmium tags-filter i02.osm.pbf nwr/building nwr/amenity nwr/shop nwr/leisure nwr/landuse nwr/natural nwr/railway nwr/man_made nwr/waterway nwr/power -o i02_side.osm.pbf --overwrite
-          osmium export i02_side.osm.pbf -f geojsonseq -o i02_side.geojsonseq --overwrite
-          gzip -9 -c i02_side.geojsonseq > data/osm_i02/side.geojsonseq.gz
-          ls -la data/osm_i02
+          mkdir -p data/osm_shibaura
+          osmium extract -b 139.7490,35.6380,139.7640,35.6500 kanto.osm.pbf -o sb.osm.pbf --overwrite
+          osmium cat sb.osm.pbf -o sb.osm --overwrite
+          gzip -9 -c sb.osm > data/osm_shibaura/area.osm.gz
+          ls -la data/osm_shibaura
       - name: commit data
         run: |
           git config user.name "osm-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/osm_i02
-          git commit -m "[data] OSM 石02 (Geofabrik Kanto)" || exit 0
+          git add data/osm_shibaura
+          git commit -m "[data] OSM 芝浦PA (Geofabrik Kanto)" || exit 0
           git push
