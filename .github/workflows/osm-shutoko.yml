@@ -1,0 +1,23 @@
+name: osm-shutoko
+on:
+  push:
+    branches: [osm-shutoko]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    if: "!contains(github.event.head_commit.message, '[data]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch OSM data
+        run: python3 tools/osm_shutoko/fetch.py
+      - name: commit data
+        if: always()
+        run: |
+          git config user.name "osm-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/osm_shutoko || true
+          git commit -m "[data] OSM shutoko" || exit 0
+          git push
