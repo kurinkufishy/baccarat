@@ -8,24 +8,21 @@ jobs:
   fetch:
     if: "!contains(github.event.head_commit.message, '[data]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-      - name: download Kanto extract (Geofabrik)
-        run: curl -sSfL --retry 6 --retry-delay 20 --retry-all-errors -o kanto.osm.pbf https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf && ls -la kanto.osm.pbf
-      - name: cut the 芝浦PA area (everything)
+      - name: 芝浦PA area from Overpass (small bbox, every tag)
         run: |
           mkdir -p data/osm_shibaura
-          osmium extract -b 139.7490,35.6380,139.7640,35.6500 kanto.osm.pbf -o sb.osm.pbf --overwrite
-          osmium cat sb.osm.pbf -o sb.osm --overwrite
-          gzip -9 -c sb.osm > data/osm_shibaura/area.osm.gz
-          ls -la data/osm_shibaura
+          for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
+            curl -sS -m 300 --retry 3 --retry-delay 15 -A "shutoko-game-data/1.0 (github.com/kurinkufishy/baccarat)" --data-urlencode 'data=[out:xml][timeout:180];(nwr(35.6395,139.7525,35.6485,139.7625););(._;>;);out meta;' "$ep" -o area.osm && grep -q "<way" area.osm && break
+            echo "retry other endpoint"; sleep 20
+          done
+          ls -la area.osm; gzip -9 -c area.osm > data/osm_shibaura/area.osm.gz
       - name: commit data
         run: |
           git config user.name "osm-data-bot"
           git config user.email "actions@users.noreply.github.com"
           git add data/osm_shibaura
-          git commit -m "[data] OSM 芝浦PA (Geofabrik Kanto)" || exit 0
+          git commit -m "[data] OSM 芝浦PA (Overpass)" || exit 0
           git push
