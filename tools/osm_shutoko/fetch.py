@@ -18,7 +18,7 @@ def run(q, name):
         ep = EPS[attempt % len(EPS)]
         try:
             req = urllib.request.Request(ep, data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': 'shutoko-game-data/1.0 (github.com/kurinkufishy/baccarat)'})
-            with urllib.request.urlopen(req, timeout=900) as r:
+            with urllib.request.urlopen(req, timeout=330) as r:
                 body = r.read()
             j = json.loads(body)
             if 'remark' in j and not j.get('elements'):
@@ -30,7 +30,7 @@ def run(q, name):
             return
         except Exception as e:
             print('retry', name, ep, e); sys.stdout.flush()
-            time.sleep(30 + attempt * 20)
+            time.sleep(20 + attempt * 15)
     raise SystemExit('failed ' + name)
 
 
@@ -44,22 +44,34 @@ run(f'''[out:json][timeout:600];
 );
 out body geom;''', 'roads')
 
-# 2) everything beside the road, chunk by chunk along the loop
-for k, ch in enumerate(R['chunks']):
-    line = ','.join(f'{a},{b}' for a, b in ch)
-    run(f'''[out:json][timeout:900][maxsize:1073741824];
-(way["building"](around:320,{line});
- relation["building"](around:320,{line});
- way["building:part"](around:320,{line});
- way["natural"="water"](around:700,{line});
- relation["natural"="water"](around:700,{line});
- way["waterway"~"^(river|canal|riverbank|dock)$"](around:700,{line});
- way["railway"~"^(rail|subway|light_rail|monorail)$"](around:500,{line});
- way["leisure"~"^(park|garden|pitch|golf_course)$"](around:500,{line});
- way["landuse"~"^(grass|forest|recreation_ground|cemetery)$"](around:500,{line});
- way["natural"~"^(wood|scrub)$"](around:500,{line});
- nwr["man_made"~"^(tower|lighthouse|chimney)$"](around:800,{line});
- way["highway"~"^(primary|secondary|tertiary|trunk|unclassified|residential)$"](around:250,{line});
+# 2) everything beside the road: 700 m tiles touching a 330 m corridor round the loop (bbox queries are quick)
+import math, subprocess
+C0 = 111320 * math.cos(math.radians(35.64))
+pts = [((lon - 139.76) * C0, -(lat - 35.64) * 111320) for ch in R['chunks'] for lat, lon in ch]
+T = 700; tiles = set()
+for k in range(len(pts) - 1):
+    (ax, az), (bx, bz) = pts[k], pts[k + 1]; L = math.hypot(bx - ax, bz - az)
+    for q in range(int(L // 40) + 1):
+        t = min(1, q * 40 / max(L, 1e-6)); x, z = ax + (bx - ax) * t, az + (bz - az) * t
+        for dx in (-330, 0, 330):
+            for dz in (-330, 0, 330): tiles.add((math.floor((x + dx) / T), math.floor((z + dz) / T)))
+tiles = sorted(tiles); print('tiles', len(tiles)); sys.stdout.flush()
+def commit():
+    subprocess.run('git add data/osm_shutoko && git -c user.name=osm-data-bot -c user.email=actions@users.noreply.github.com commit -qm "[data] OSM shutoko" && git push -q', shell=True, cwd=os.path.join(HERE, '..', '..'))
+for k, (ix, iz) in enumerate(tiles):
+    x0, z0 = ix * T, iz * T
+    s_, n_ = 35.64 - (z0 + T) / 111320, 35.64 - z0 / 111320
+    w_, e_ = 139.76 + x0 / C0, 139.76 + (x0 + T) / C0
+    b = f'{s_:.6f},{w_:.6f},{n_:.6f},{e_:.6f}'
+    run(f'''[out:json][timeout:240];
+(way["building"]({b}); relation["building"]({b}); way["building:part"]({b});
+ way["natural"="water"]({b}); relation["natural"="water"]({b}); way["waterway"~"^(river|canal|riverbank|dock)$"]({b});
+ way["railway"~"^(rail|subway|light_rail|monorail)$"]({b});
+ way["leisure"~"^(park|garden|pitch|golf_course)$"]({b}); way["landuse"~"^(grass|forest|recreation_ground|cemetery)$"]({b}); way["natural"~"^(wood|scrub)$"]({b});
+ nwr["man_made"~"^(tower|lighthouse|chimney)$"]({b});
+ way["highway"~"^(primary|secondary|tertiary|trunk|unclassified|residential)$"]({b});
 );
-out tags geom;''', f'area_{k:02d}')
+out tags geom;''', f'tile_{ix}_{iz}')
+    if k % 6 == 5: commit()
+commit()
 print('done')
