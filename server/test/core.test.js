@@ -692,3 +692,13 @@ test("首都高 adverts: buy, renew, limits, remove", async () => {
   act("adRemove", "ad1", { k: "1,1,0" });
   assert.equal(core.adsLive(clock)["1,1,0"], undefined);
 });
+
+test("adverts: building faces and the lorry slots", () => {
+  const c = new Core(freshData()), h = "a".repeat(64);
+  c.handle("ad1", "ad1@example.com", "join", { name: "あど" }, 5);
+  c.d.players.ad1.chips = 1_000_000;
+  const buy = (k) => c.handle("ad1", "ad1@example.com", "adBuy", { k, h }, 10);
+  buy("12,-3,2"); buy("t,0"); buy("t,7");
+  assert.ok(c.adsLive(11)["t,0"] && c.adsLive(11)["t,7"] && c.adsLive(11)["12,-3,2"]);
+  for (const bad of ["t,8", "t,-1", "t,", "x,0", "t,0,1"]) assert.throws(() => c.handle("ad1", "ad1@example.com", "adBuy", { k: bad, h }, 12), /その場所には出せない/);
+});
