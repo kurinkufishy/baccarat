@@ -42,7 +42,8 @@ export const freshRc = () => ({ round: 1, phase: "paused", closesAt: 0, card: nu
 const RENAME_COST = 1_000_000;
 /** 首都高 building adverts. */
 export const AD = { PRICE: 30_000, DAYS: 7, MAX_PER: 3, MAX: 300 };
-const AD_KEY = /^-?\d{1,4},-?\d{1,4},[0-3]$/;
+// a building face "ix,iz,face", or one of the 8 lorry slots "t,n" (each lorry on the road shows them in turn)
+const AD_KEY = /^(-?\d{1,4},-?\d{1,4},[0-3]|t,[0-7])$/;
 const BANK_RATE = 0.01; // per day
 const CHAT_KEEP = 50, CHAT_MAX = 120, CHAT_GAP_MS = 400;
 const freshStats = () => ({ n: 0, w: 0, l: 0, p: 0, wag: 0, prof: 0 });
@@ -185,7 +186,7 @@ export class Core {
     return { cars: p.cars, chips: p.chips };
   }
 
-  /** 首都高: put my photo up as an advert on one face of a building ("ix,iz,face") for AD.DAYS days. */
+  /** 首都高: put my photo up as an advert on one face of a building ("ix,iz,face") or on the lorries ("t,n") for AD.DAYS days. */
   adBuy(uid, k, h, now) {
     const p = this.player(uid);
     if (typeof k !== "string" || !AD_KEY.test(k)) fail("その場所には出せないよ");
