@@ -11,9 +11,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: C2 品川線・3号渋谷線 from Overpass
+      - name: expressways around the courses from Overpass
         run: |
-          mkdir -p data/osm_c2
           q() { # $1 query, $2 out file
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass-api.de/api/interpreter; do
               curl -sS -m 600 --retry 2 --retry-delay 20 -A "shutoko-game-data/1.0 (github.com/kurinkufishy/baccarat)" --data-urlencode "data=$1" "$ep" -o "$2.tmp" && [ $(stat -c %s "$2.tmp") -gt 20000 ] && ! grep -q '"remark"' <(head -c 3000 "$2.tmp") && mv "$2.tmp" "$2" && return 0
@@ -21,17 +20,15 @@ jobs:
             done
             return 1
           }
-          # expressway carriageways and ramps (every tag, node ids) from 大井 to 谷町 and 大橋
-          q '[out:xml][timeout:300];(way["highway"~"^(motorway|motorway_link)$"](35.600,139.655,35.690,139.770);node["highway"="motorway_junction"](35.600,139.655,35.690,139.770););(._;>;);out meta;' roads.osm
-          gzip -9 -c roads.osm > data/osm_c2/roads.osm.gz
-          # what stands beside 3号渋谷線 (大橋 → 谷町): buildings, rail, water, parks, streets
-          q '[out:json][timeout:600];(way["building"](35.640,139.678,35.670,139.748);way["railway"](35.640,139.678,35.670,139.748);way["natural"="water"](35.640,139.678,35.670,139.748);way["waterway"](35.640,139.678,35.670,139.748);way["leisure"="park"](35.640,139.678,35.670,139.748);way["landuse"~"^(grass|park|forest|cemetery)$"](35.640,139.678,35.670,139.748);way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](35.640,139.678,35.670,139.748););out geom;' side.json
-          gzip -9 -c side.json > data/osm_c2/side.json.gz
-          ls -la data/osm_c2
+          # the whole expressway network around every course (so the decks beside the loop can carry on instead of stopping dead)
+          mkdir -p data/osm_wide
+          q '[out:xml][timeout:300];(way["highway"~"^(motorway|motorway_link)$"](35.545,139.640,35.725,139.830);node["highway"="motorway_junction"](35.545,139.640,35.725,139.830););(._;>;);out meta;' roads.osm
+          gzip -9 -c roads.osm > data/osm_wide/roads.osm.gz
+          ls -la data/osm_wide
       - name: commit data
         run: |
           git config user.name "osm-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/osm_c2
-          git commit -m "[data] OSM C2 品川線・3号渋谷線 (Overpass)" || exit 0
+          git add data/osm_wide
+          git commit -m "[data] OSM expressways around the courses (Overpass)" || exit 0
           git push
