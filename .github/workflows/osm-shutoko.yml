@@ -16,7 +16,7 @@ jobs:
           q() { # $1 query, $2 out file
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass-api.de/api/interpreter; do
               curl -sS -m 600 --retry 2 --retry-delay 20 -A "shutoko-game-data/1.0 (github.com/kurinkufishy/baccarat)" --data-urlencode "data=$1" "$ep" -o "$2.tmp" && [ $(stat -c %s "$2.tmp") -gt 20000 ] && ! grep -q '"remark"' <(head -c 3000 "$2.tmp") && mv "$2.tmp" "$2" && return 0
-              echo "retry other endpoint"; head -c 400 "$2.tmp"; echo; sleep 30
+              echo "retry other endpoint"; head -c 400 "$2.tmp" 2>/dev/null || true; echo; sleep 30
             done
             return 1
           }
