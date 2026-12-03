@@ -39,6 +39,10 @@ export function cleanRoom(s) {
   // "name" or "name~course" (each map has its own rooms)
   return typeof s === "string" && /^[A-Za-z0-9_-]{1,16}(~[a-z0-9]{1,12})?$/.test(s) ? s : null;
 }
+/** A course id from the client ("full", "c2", "bus" …), or null. */
+export function cleanCourse(s) {
+  return typeof s === "string" && /^[a-z0-9]{1,12}$/.test(s) ? s : null;
+}
 /** name / car / paint from the client. Unknown cars fall back to the free one. */
 export function cleanMeta(m, owned) {
   let name = typeof m.name === "string" ? m.name.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 12) : "";

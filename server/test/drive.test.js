@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Core, freshData } from "../src/core.js";
 import * as G from "../src/game.js";
 import { CARS } from "../src/cars.js";
-import { cleanRoom, cleanMeta, cleanState, cleanMdl, cleanChunk, cleanLiv, cleanPlate, newRace, raceOpen, finishRace, DRIVE, MDL } from "../src/drive-core.js";
+import { cleanRoom, cleanCourse, cleanMeta, cleanState, cleanMdl, cleanChunk, cleanLiv, cleanPlate, newRace, raceOpen, finishRace, DRIVE, MDL } from "../src/drive-core.js";
 
 const no = (fn, re) => assert.throws(fn, (e) => e.constructor.name === "GameError" && (!re || re.test(e.message)));
 
@@ -25,6 +25,15 @@ test("carBuy takes chips once and keeps the car", () => {
   no(() => act("carBuy", "a", { car: "kei" }), /持ってる/);
   assert.equal(core.d.players.a.chips, G.START - kei);
   assert.ok(core.changed.has("p:a"));
+});
+
+test("course ids from the client are cleaned", () => {
+  assert.equal(cleanCourse("c2"), "c2");
+  assert.equal(cleanCourse("full"), "full");
+  assert.equal(cleanCourse("Full"), null);
+  assert.equal(cleanCourse("a/b"), null);
+  assert.equal(cleanCourse(""), null);
+  assert.equal(cleanCourse(null), null);
 });
 
 test("room names, meta and car state are cleaned", () => {

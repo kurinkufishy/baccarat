@@ -3,7 +3,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { verifyIdToken } from "./auth.js";
 import { BUS_CARS } from "./cars.js";
-import { DRIVE, MDL, cleanMeta, cleanState, cleanChunk, newRace, raceOpen, finishRace } from "./drive-core.js";
+import { DRIVE, MDL, cleanMeta, cleanState, cleanChunk, cleanCourse, newRace, raceOpen, finishRace } from "./drive-core.js";
+
+const BUS_COURSES = new Set(["bus", "buscity", "i02"]);
 
 const MAX_MSG = 2048;
 
@@ -14,13 +16,20 @@ export class Drive extends DurableObject {
     this.buckets = new Map();
     this.mdlBuckets = new Map();
     this.race = null;
-    this.ready = ctx.blockConcurrencyWhile(async () => { this.race = (await ctx.storage.get("race")) || null; this.busRoom = !!(await ctx.storage.get("busRoom")); });
+    this.ready = ctx.blockConcurrencyWhile(async () => { this.race = (await ctx.storage.get("race")) || null; this.busRoom = !!(await ctx.storage.get("busRoom")); this.course = (await ctx.storage.get("course")) || null; });
   }
 
   async fetch(request) {
     await this.ready;
-    // rooms on the bus courses ("name~bus", "name~buscity"): every bus may be driven there without owning it
-    try { const r = new URL(request.url).searchParams.get("room") || ""; if (/~(bus|buscity|i02)$/.test(r) && !this.busRoom) { this.busRoom = true; await this.ctx.storage.put("busRoom", true); } } catch { /* ignore */ }
+    // the room's course: whoever opens an empty room sets it; everyone joining later is switched to it (the client
+    // gets it in "welcome"). Rooms on the bus courses (also the old "name~bus" names): every bus may be driven there
+    try {
+      const u = new URL(request.url), r = u.searchParams.get("room") || "", c = cleanCourse(u.searchParams.get("course"));
+      const live = this.ctx.getWebSockets().some((ws) => (ws.deserializeAttachment() || {}).uid);
+      if (c && (!live || !this.course) && c !== this.course) { this.course = c; await this.ctx.storage.put("course", c); }
+      const bus = /~(bus|buscity|i02)$/.test(r) || BUS_COURSES.has(this.course || "");
+      if (bus !== this.busRoom) { this.busRoom = bus; await this.ctx.storage.put("busRoom", bus); }
+    } catch { /* ignore */ }
     if (this.ctx.getWebSockets().length >= DRIVE.MAX * 2) return new Response("room is full", { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -76,7 +85,7 @@ export class Drive extends DurableObject {
         for (const s of this.ctx.getWebSockets()) { if (s !== ws && (s.deserializeAttachment() || {}).uid === u.uid) { s.serializeAttachment({ uid: null }); try { s.close(4000, "opened elsewhere"); } catch { /* ignore */ } } }
         const meta = cleanMeta(m, owned);
         ws.serializeAttachment({ uid: u.uid, ...meta });
-        this.send(ws, { type: "welcome", you: u.uid, peers: this.peers().filter((p) => p.uid !== u.uid), race: raceOpen(this.race, now) ? this.race : null });
+        this.send(ws, { type: "welcome", course: this.course || undefined, you: u.uid, peers: this.peers().filter((p) => p.uid !== u.uid), race: raceOpen(this.race, now) ? this.race : null });
         this.broadcast({ type: "join", peer: { uid: u.uid, ...meta } }, ws);
       } catch { this.send(ws, { type: "error", error: "ログインを確認できなかった" }); try { ws.close(4001, "auth"); } catch { /* ignore */ } }
       return;
