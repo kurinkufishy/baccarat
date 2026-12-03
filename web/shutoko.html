@@ -43,6 +43,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #photo .pbar{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,0))}
 #photo .pbar button,#shot .sbtns button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:700 15px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
 #photo .pbar button.lit{background:rgba(255,226,140,.35);border-color:rgba(255,226,140,.85)}
+#spotban{position:absolute;left:50%;top:58px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(28,79,168,.92);color:#fff;border:2px solid #fff;border-radius:10px;padding:8px 10px 8px 16px;box-shadow:0 4px 18px rgba(0,0,0,.45);white-space:nowrap;pointer-events:auto}
+#spotban.on{display:flex}#spotban b{font-size:16px}#spotban span{font-size:12px;opacity:.85}#spotban button{min-height:40px;padding:0 14px;border-radius:8px;border:0;background:#ffb347;color:#1a1a1a;font:900 14px 'Zen Kaku Gothic New',sans-serif;cursor:pointer}
+@media(max-width:640px){#spotban span{display:none}}
 #photo .ptip{color:rgba(255,255,255,.75);font-size:13px}
 #photo .pgrow{flex:1}
 #photo.clean .pbar,#photo.clean #p_shoot{display:none}
@@ -166,7 +169,7 @@ body.tm #fps{display:none}
 </div>
 
 <div id="photo">
-  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_hz">ハザード</button><button id="p_ad">広告を出す</button><button id="p_tod">時間帯</button><button id="p_hud">UI非表示</button></div>
+  <div class="pbar"><button id="p_back">戻る</button><span class="ptip">ドラッグで回転・ピンチで寄る/引く</span><span class="pgrow"></span><button id="p_light">ライト</button><button id="p_hz">ハザード</button><button id="p_ad">広告を出す</button><button id="p_tower" hidden>🗼タワーと撮る</button><button id="p_tod">時間帯</button><button id="p_hud">UI非表示</button></div>
   <button id="p_shoot" aria-label="撮影"></button>
   <div class="phint">タップでUIを表示</div>
 </div>
