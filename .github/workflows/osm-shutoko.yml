@@ -8,7 +8,7 @@ jobs:
   fetch:
     if: "!contains(github.event.head_commit.message, '[data]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: expressways around the courses from Overpass
@@ -20,15 +20,30 @@ jobs:
             done
             return 1
           }
-          # the whole expressway network around every course (so the decks beside the loop can carry on instead of stopping dead)
-          mkdir -p data/osm_wide
-          q '[out:xml][timeout:300];(way["highway"~"^(motorway|motorway_link)$"](35.545,139.640,35.725,139.830);node["highway"="motorway_junction"](35.545,139.640,35.725,139.830););(._;>;);out meta;' roads.osm
-          gzip -9 -c roads.osm > data/osm_wide/roads.osm.gz
-          ls -la data/osm_wide
+          # the whole expressway network from C1 down to 大黒PA (首都高フリー map): C1, 湾岸線, 1号羽田線, K1横羽線, K5大黒線, 9号深川線, 11号台場線
+          mkdir -p data/osm_free
+          q '[out:xml][timeout:300];(way["highway"~"^(motorway|motorway_link)$"](35.430,139.600,35.730,139.860);way["highway"="services"](35.430,139.600,35.730,139.860);node["highway"="motorway_junction"](35.430,139.600,35.730,139.860););(._;>;);out meta;' roads.osm
+          gzip -9 -c roads.osm > data/osm_free/roads.osm.gz
+          # what stands beside it (s1): buildings, rail, water, parks, streets
+          q '[out:json][timeout:600];(way["building"](35.440,139.620,35.520,139.710);way["railway"](35.440,139.620,35.520,139.710);way["natural"="water"](35.440,139.620,35.520,139.710);way["waterway"](35.440,139.620,35.520,139.710);way["leisure"="park"](35.440,139.620,35.520,139.710);way["landuse"~"^(grass|park|forest|cemetery|industrial|port)$"](35.440,139.620,35.520,139.710);way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](35.440,139.620,35.520,139.710););out geom;' side_s1.json && gzip -9 -c side_s1.json > data/osm_free/side_s1.json.gz || echo "tile s1 failed"
+          sleep 20
+          # what stands beside it (s2): buildings, rail, water, parks, streets
+          q '[out:json][timeout:600];(way["building"](35.440,139.710,35.520,139.800);way["railway"](35.440,139.710,35.520,139.800);way["natural"="water"](35.440,139.710,35.520,139.800);way["waterway"](35.440,139.710,35.520,139.800);way["leisure"="park"](35.440,139.710,35.520,139.800);way["landuse"~"^(grass|park|forest|cemetery|industrial|port)$"](35.440,139.710,35.520,139.800);way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](35.440,139.710,35.520,139.800););out geom;' side_s2.json && gzip -9 -c side_s2.json > data/osm_free/side_s2.json.gz || echo "tile s2 failed"
+          sleep 20
+          # what stands beside it (s3): buildings, rail, water, parks, streets
+          q '[out:json][timeout:600];(way["building"](35.520,139.620,35.600,139.710);way["railway"](35.520,139.620,35.600,139.710);way["natural"="water"](35.520,139.620,35.600,139.710);way["waterway"](35.520,139.620,35.600,139.710);way["leisure"="park"](35.520,139.620,35.600,139.710);way["landuse"~"^(grass|park|forest|cemetery|industrial|port)$"](35.520,139.620,35.600,139.710);way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](35.520,139.620,35.600,139.710););out geom;' side_s3.json && gzip -9 -c side_s3.json > data/osm_free/side_s3.json.gz || echo "tile s3 failed"
+          sleep 20
+          # what stands beside it (s4): buildings, rail, water, parks, streets
+          q '[out:json][timeout:600];(way["building"](35.520,139.710,35.600,139.800);way["railway"](35.520,139.710,35.600,139.800);way["natural"="water"](35.520,139.710,35.600,139.800);way["waterway"](35.520,139.710,35.600,139.800);way["leisure"="park"](35.520,139.710,35.600,139.800);way["landuse"~"^(grass|park|forest|cemetery|industrial|port)$"](35.520,139.710,35.600,139.800);way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](35.520,139.710,35.600,139.800););out geom;' side_s4.json && gzip -9 -c side_s4.json > data/osm_free/side_s4.json.gz || echo "tile s4 failed"
+          sleep 20
+          # what stands beside it (e1): buildings, rail, water, parks, streets
+          q '[out:json][timeout:600];(way["building"](35.630,139.780,35.690,139.840);way["railway"](35.630,139.780,35.690,139.840);way["natural"="water"](35.630,139.780,35.690,139.840);way["waterway"](35.630,139.780,35.690,139.840);way["leisure"="park"](35.630,139.780,35.690,139.840);way["landuse"~"^(grass|park|forest|cemetery|industrial|port)$"](35.630,139.780,35.690,139.840);way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](35.630,139.780,35.690,139.840););out geom;' side_e1.json && gzip -9 -c side_e1.json > data/osm_free/side_e1.json.gz || echo "tile e1 failed"
+          sleep 20
+          ls -la data/osm_free
       - name: commit data
         run: |
           git config user.name "osm-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/osm_wide
-          git commit -m "[data] OSM expressways around the courses (Overpass)" || exit 0
+          git add data/osm_free
+          git commit -m "[data] OSM 首都高フリー: C1〜大黒PA (Overpass)" || exit 0
           git push
