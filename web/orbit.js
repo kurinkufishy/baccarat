@@ -1,7 +1,7 @@
 import { newGame, step, team, pilot, clamp, wrap } from "./orbit/sim.js";
 import { createScene } from "./orbit/scene.js";
 import { resizeHUD, paint } from "./orbit/hud.js";
-import { room } from "./orbit/room.js";
+import { room } from "./orbit/room.js?v=ws1";
 
 const $ = (id) => document.getElementById(id),
   panel = $("panel");
@@ -104,22 +104,29 @@ $("solo").onclick = () => {
 function friends() {
   show(
     "フレンド対戦",
-    '<p>最大8人。空き枠はAIが担当します。ホストが退出すると試合が終了します。</p><p>接続にはPeerJSと端末間通信を使います。ルーム番号は信頼できる相手だけに共有してください。</p><input id="code" inputmode="numeric" maxlength="6" placeholder="ルーム番号（6桁）" aria-label="ルーム番号"><p id="notice"></p>',
+    '<p>最大8人。空き枠はAIが担当します。ホストが退出すると試合が終了します。</p><p>ホストが待機中に、6桁の番号で参加してください。ルーム番号は信頼できる相手だけに共有してください。</p><input id="code" inputmode="numeric" enterkeyhint="go" autocomplete="off" maxlength="16" placeholder="ルーム番号（6桁）" aria-label="ルーム番号"><p id="notice"></p>',
     [
       [
         "番号で参加",
         () => {
-          if (!/^\d{6}$/.test($("code").value)) {
+          const code = $("code").value.normalize("NFKC").replace(/[\s-]/g, "");
+          if (!/^\d{6}$/.test(code)) {
             $("notice").textContent = "6桁の数字を入力してください。";
             return;
           }
-          connect($("code").value);
+          connect(code);
         },
       ],
       ["ルームを作成", () => connect(""), "primary"],
       ["戻る", home],
     ],
   );
+  $("code").onkeydown = (e) => {
+    if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      panel.querySelector("button").click();
+    }
+  };
 }
 $("friends").onclick = friends;
 function connect(code) {
@@ -127,7 +134,15 @@ function connect(code) {
   if (!ensureScene()) return;
   show("接続中…", "", [["キャンセル", home]]);
   network = room(code, {
-    error,
+    error(message) {
+      home();
+      friends();
+      $("notice").textContent = message;
+      $("code").value = code;
+    },
+    notice(message) {
+      $("notice").textContent = message;
+    },
     start,
     lobby(n, id, seats) {
       const actions = [["チーム変更", () => network.swap()]];
@@ -155,7 +170,7 @@ function connect(code) {
           (network.host
             ? "番号を友達に伝え、全員が揃ったら出撃してください。"
             : "ホストの出撃を待っています。") +
-          "</p>",
+          '</p><p id="notice" role="status"></p>',
         actions,
       );
     },
@@ -299,6 +314,9 @@ addEventListener("keydown", (e) => {
   keys.add(e.code);
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("pagehide", () => {
+  if (network) home();
+});
 addEventListener("blur", () => {
   resetInput();
   if (!network) pause();

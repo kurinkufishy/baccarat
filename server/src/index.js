@@ -7,6 +7,7 @@ import { verifyIdToken } from "./auth.js";
 import { readOldData } from "./firestore.js";
 import { GRANTS } from "./grants.js";
 import { cleanRoom } from "./drive-core.js";
+export { OrbitRoom } from "./orbit.js";
 export { Drive } from "./drive.js";
 
 const MAX_SOCKETS = 300, MAX_PER_USER = 6, MAX_MSG = 4096;
@@ -93,6 +94,13 @@ export default {
       if (!type) return Response.json({ error: "JPEG / PNG / WebP の写真だけ" }, { status: 415, headers: cors });
       const r = await store.fetch("https://img/put?uid=" + encodeURIComponent(uid) + "&type=" + encodeURIComponent(type), { method: "PUT", body: buf });
       return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    }
+    if (url.pathname === "/orbit") {
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+      if (!originOk(req, env)) return new Response("forbidden origin", { status: 403 });
+      const code = url.searchParams.get("room");
+      if (!/^[0-9]{6}$/.test(code)) return new Response("bad room", { status: 400 });
+      return env.ORBIT.get(env.ORBIT.idFromName("orbit:" + code)).fetch(req);
     }
     if (url.pathname === "/drive") {
       // 首都高 driving rooms: one Durable Object per room name

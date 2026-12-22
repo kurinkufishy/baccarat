@@ -1,6 +1,5 @@
 STAR RIFT
 Three.js r160 (MIT) — three-LICENSE.txt
-PeerJS 1.5.5 (MIT) — peer-LICENSE.txt
 Orbitron 900 and Rajdhani 700 via Fontsource (OFL) — orbitron-LICENSE.txt, rajdhani-LICENSE.txt
 Earth and clouds textures from the Three.js planet examples
 https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg
