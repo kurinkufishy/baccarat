@@ -296,7 +296,8 @@ dialog input {
   margin-top: 12px;
   padding: 9px;
 }
-dialog input {
+dialog .code, dialog input {
+  -webkit-touch-callout: default;
   user-select: text;
   -webkit-user-select: text;
   text-align: center;

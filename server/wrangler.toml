@@ -17,6 +17,11 @@ class_name = "Drive"
 name = "ADIMG"
 class_name = "AdImages"
 
+# STAR RIFT: isolated relay per six-digit room, separate from player accounts and chips.
+[[durable_objects.bindings]]
+name = "ORBIT"
+class_name = "OrbitRoom"
+
 # Free plan: Durable Objects must use the SQLite storage backend.
 [[migrations]]
 tag = "v1"
@@ -29,6 +34,10 @@ new_sqlite_classes = ["Drive"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["AdImages"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["OrbitRoom"]
 
 [vars]
 FIREBASE_PROJECT_ID = "baccarat-66fbc"
